@@ -1,0 +1,37 @@
+# WAVE ENTITY – Generative Music Studio (repo: wave-entity)
+
+Eric Taylor's browser-based music idea lab for hip-hop, trap, dark and cinematic music. It generates melodies, chords, basslines and 808s, lets you edit them in a piano roll or step sequencer, designs synth sounds, and exports MIDI and WAV (mix or stems) into **Studio One 7**, Eric's DAW. Live at https://eet1125-ai.github.io/wave-entity/ and installable as a desktop app (PWA). `README.md` lists every feature. Update it in the same plain style when you add or change one.
+
+## About Eric
+- He produces music as a hobby. He isn't a programmer and often works from his phone through Claude. Explain changes in plain words: what he'll see and click.
+- He wants answers first, no fluff, and to be told when an idea is wrong.
+- MIDI has to land cleanly in Studio One: correct tempo, time signature, key, one track per layer, and 808 slides written as overlapping notes. WAV stems must all be the same length so they line up.
+
+## Stack
+- React 19 + TypeScript + Vite, Tone.js (audio), @tonejs/midi (MIDI read/write), Zustand (state, saved to localStorage), vite-plugin-pwa.
+- `src/music/`: theory, melody generator, chords, 808 patterns, mutations, MIDI import (no audio; pure and unit-tested).
+- `src/audio/`: engine, voices/instruments, 808 synth, patches, offline render, WAV writer.
+- `src/export/midi.ts`: Type 1 Standard MIDI at 480 PPQ.
+- `src/pages/`: one page per tool (MelodyRoulette, ChordExplorer, Lab808, SoundLab, Mutation, Settings, ComingSoon). `src/sections.ts` lists the tools and the build step each arrives in.
+- The app name lives only in `src/config.ts` (the PWA manifest reads it too).
+- Saved data lives in the browser (localStorage keys use `APP_SLUG`). Don't change storage keys or saved-data shapes without migrating old data, or his saved sounds and history disappear.
+
+## Commands
+```bash
+npm ci
+npm run dev     # http://localhost:5173
+npm test        # vitest: generators, MIDI round-trip, mixing, step 2/3 features
+npm run build   # tsc -b && vite build
+npm run lint    # oxlint
+```
+
+## Build and release
+- Every push to `main` runs `npm test` and `npm run build` with `BASE_PATH=/wave-entity/`, then force-pushes `dist/` to `gh-pages`. **A push to main goes live right away.** Run the tests and the build locally first.
+- After pushing, check the "Deploy to GitHub Pages" run.
+
+## Roadmap
+- Steps 1–3 are done (Dashboard, Melody Roulette, Chord Explorer, 808 Lab, Sound Lab, Melody Mutation, WAV/MIDI export).
+- **Step 4 is next:** multi-track projects ("My Projects"), full-song MIDI/WAV export, and Serum settings export. Those menu entries already exist as "coming soon" pages.
+
+## Credits and licensing
+- Grand Piano samples: Salamander Grand Piano (CC BY 3.0). Keep the credit in the README.
