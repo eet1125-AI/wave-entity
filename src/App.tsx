@@ -30,7 +30,7 @@ function useEngineSync() {
   // Every part of the session plays together on the shared transport; the mix toggles mute parts.
   // Rebuild playback only when the notes / instruments / mix change (not on 808 knob tweaks).
   useEffect(() => {
-    const keyOf = (s: AppState) => [s.roulette.layers, s.roulette.lengthBeats, s.chords.progression, s.chords.rhythm, s.chords.bass, s.chords.voice, s.chords.bassVoice, s.chords.volumeDb, s.chords.bassVolumeDb, s.lab808.notes, s.lab808.lengthBeats, s.mix, s.mutation.listen, s.mutation.withSession, s.mutation.original, s.mutation.mutated, s.mutation.voice, s.soundLab.userPatches];
+    const keyOf = (s: AppState) => [s.roulette.layers, s.roulette.lengthBeats, s.chords.progression, s.chords.rhythm, s.chords.bass, s.chords.voice, s.chords.bassVoice, s.chords.volumeDb, s.chords.bassVolumeDb, s.lab808.notes, s.lab808.lengthBeats, s.mix, s.solo, s.mutation.listen, s.mutation.withSession, s.mutation.original, s.mutation.mutated, s.mutation.voice, s.soundLab.userPatches];
     const apply = (s: AppState) => {
       const parts = sessionParts(s);
       engine.setTracks(parts.map((p) => p.track), sessionLoopBeats(parts, s.roulette.lengthBeats));

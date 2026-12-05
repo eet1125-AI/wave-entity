@@ -1,3 +1,4 @@
+import { ModuleBar } from '../components/ModuleBar';
 import { useState } from 'react';
 import { useStore } from '../state/store';
 import { STYLES_808, type Style808Id, styleSound } from '../audio/bass808';
@@ -107,11 +108,9 @@ export function Lab808() {
           <button className="btn lg" onClick={variation} disabled={!notes.length}>
             Variation
           </button>
-          <button className="btn lg ghost danger" onClick={() => s.set808({ notes: [] })} disabled={!notes.length}>
-            Clear
-          </button>
         </div>
       </div>
+      <ModuleBar parts={[['b808', '808']]} hasNotes={notes.length > 0} onClear={() => s.set808({ notes: [] })} clearLabel="Clear pattern" />
 
       <div className="lab-grid">
         <Panel title="Pattern" className="controls-panel">
@@ -242,7 +241,7 @@ export function Lab808() {
                 <Icon.download /> 808 pattern (.mid)
               </button>
               <div className="mix-hint">
-                <span className="fine">Plays together with your melody, chords and bass. Use the mix buttons in the top bar to mute parts.</span>
+                <span className="fine">Plays together with your melody, chords and bass. Use Mute and Solo above, or the mix buttons in the top bar.</span>
               </div>
             </Panel>
           </div>

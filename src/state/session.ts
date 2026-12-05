@@ -20,6 +20,13 @@ export function sessionParts(s: AppState): SessionPart[] {
     { key: 'bass', label: 'Bass', track: { id: 'bass', notes: s.chords.bass, voice: s.chords.bassVoice, volumeDb: s.chords.bassVolumeDb, muted: !s.mix.bass, lengthBeats: chordLen } },
     { key: 'b808', label: '808', track: { id: '808', notes: s.lab808.notes, voice: 'subBass', volumeDb: 0, muted: !s.mix.b808, lengthBeats: s.lab808.lengthBeats, sound808: s.lab808.sound } },
   ];
+  // Solo: when any group is soloed, everything outside it is silent.
+  if (s.solo.length) {
+    const group: Record<SessionPart['key'], string> = { melody: 'melody', counter: 'melody', answer: 'melody', chords: 'chords', bass: 'bass', b808: 'b808', mutation: '' };
+    parts.forEach((p) => {
+      if (!s.solo.includes(group[p.key] as never)) p.track.muted = true;
+    });
+  }
   if (s.mutation.listen !== 'off') {
     if (!s.mutation.withSession) parts.forEach((p) => (p.track.muted = true));
     const a = s.mutation.listen === 'A';

@@ -112,6 +112,8 @@ export interface AudioExportSettings {
 }
 
 /** Which parts the global transport plays together. */
+export type MixKey = keyof MixState;
+
 export interface MixState {
   melody: boolean;
   chords: boolean;
@@ -143,6 +145,8 @@ export interface AppState {
   chords: ChordsState;
   lab808: Lab808State;
   mix: MixState;
+  /** Soloed parts (session only). When any are soloed, only those play. */
+  solo: MixKey[];
   soundLab: SoundLabState;
   mutation: MutationState;
   audioExport: AudioExportSettings;
@@ -175,6 +179,10 @@ export interface AppState {
   set808Params: (p: Partial<Pattern808Params>) => void;
   set808Sound: (p: Partial<Sound808>) => void;
   setMix: (p: Partial<MixState>) => void;
+  toggleSolo: (k: MixKey) => void;
+  clearSolo: () => void;
+  /** Empty every Melody Roulette layer (undoable with Ctrl+Z). */
+  clearMelody: () => void;
   setSoundLab: (p: Partial<SoundLabState>) => void;
   setPatch: (p: SynthPatch) => void;
   setMutation: (p: Partial<MutationState>) => void;
@@ -226,6 +234,7 @@ const initialData = () => ({
     followChords: false,
   },
   mix: { melody: true, chords: true, bass: true, b808: true },
+  solo: [] as MixKey[],
   soundLab: {
     patch: { ...FACTORY_PATCHES[0] },
     userPatches: [] as SynthPatch[],
@@ -350,6 +359,17 @@ export const useStore = create<AppState>()(
       set808Params: (p) => set((s) => ({ lab808: { ...s.lab808, params: { ...s.lab808.params, ...p } } })),
       set808Sound: (p) => set((s) => ({ lab808: { ...s.lab808, sound: { ...s.lab808.sound, ...p } } })),
       setMix: (p) => set((s) => ({ mix: { ...s.mix, ...p } })),
+      toggleSolo: (k) => set((s) => ({ solo: s.solo.includes(k) ? s.solo.filter((x) => x !== k) : [...s.solo, k] })),
+      clearSolo: () => set({ solo: [] }),
+      clearMelody: () =>
+        set((s) => {
+          const l = s.roulette.layers;
+          return {
+            undoStack: [...s.undoStack, { layers: l, lengthBeats: s.roulette.lengthBeats }].slice(-MAX_UNDO),
+            redoStack: [],
+            roulette: { ...s.roulette, layers: { main: { ...l.main, notes: [] }, counter: { ...l.counter, notes: [] }, variation: { ...l.variation, notes: [] } } },
+          };
+        }),
       setSoundLab: (p) => set((s) => ({ soundLab: { ...s.soundLab, ...p } })),
       setPatch: (patch) => set((s) => ({ soundLab: { ...s.soundLab, patch } })),
       setMutation: (p) => set((s) => ({ mutation: { ...s.mutation, ...p } })),

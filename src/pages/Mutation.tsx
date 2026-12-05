@@ -1,3 +1,4 @@
+import { ConfirmButton } from '../components/ModuleBar';
 import { useMemo, useRef, useState } from 'react';
 import { type LayerId, useStore } from '../state/store';
 import { MUTATIONS, type MutationId, mutate } from '../music/mutate';
@@ -156,6 +157,16 @@ export function Mutation() {
           <button className="btn lg ghost" onClick={stopListening} disabled={m.listen === 'off'}>
             <Icon.stop /> Stop
           </button>
+          <ConfirmButton
+            className="btn lg ghost danger"
+            label="Clear all"
+            disabled={!hasSource}
+            title="Remove the original and the mutation"
+            onConfirm={() => {
+              if (m.listen !== 'off') engine.stop();
+              s.setMutation({ listen: 'off', original: [], mutated: [], steps: [], history: [], source: '' });
+            }}
+          />
         </div>
       </div>
 

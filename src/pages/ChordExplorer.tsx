@@ -1,3 +1,4 @@
+import { ModuleBar } from '../components/ModuleBar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ChordRhythm, useStore } from '../state/store';
 import {
@@ -188,6 +189,14 @@ export function ChordExplorer() {
           </button>
         </div>
       </div>
+      <ModuleBar
+        parts={[
+          ['chords', 'Chords'],
+          ['bass', 'Bass'],
+        ]}
+        hasNotes={progression.length + cs.bass.length > 0}
+        onClear={() => s.setChords({ progression: [], bass: [] })}
+      />
 
       <div className="roulette-grid">
         <Panel title="Progression" className="controls-panel">
@@ -237,9 +246,6 @@ export function ChordExplorer() {
             <span className="ctl-label">Chord instrument</span>
             <div className="inline-row">
               <InstrumentSelect value={cs.voice} onChange={(voice) => s.setChords({ voice })} />
-              <button className={`mini ${!s.mix.chords ? 'on' : ''}`} onClick={() => s.setMix({ chords: !s.mix.chords })} title="Mute chords">
-                M
-              </button>
             </div>
           </div>
           <Slider label="Chord volume" value={cs.volumeDb} min={-30} max={6} step={0.5} onChange={(volumeDb) => s.setChords({ volumeDb })} format={(v) => `${v} dB`} />
@@ -367,9 +373,6 @@ export function ChordExplorer() {
                   {cs.bass.length > 0 && (
                     <div className="inline-row">
                       <InstrumentSelect value={cs.bassVoice} onChange={(bassVoice) => s.setChords({ bassVoice })} />
-                      <button className={`mini ${!s.mix.bass ? 'on' : ''}`} onClick={() => s.setMix({ bass: !s.mix.bass })} title="Mute bass">
-                        M
-                      </button>
                       <button className="btn ghost sm danger" onClick={() => s.setChords({ bass: [] })}>
                         Remove
                       </button>

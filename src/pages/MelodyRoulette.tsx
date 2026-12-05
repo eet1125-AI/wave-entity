@@ -1,3 +1,4 @@
+import { ModuleBar } from '../components/ModuleBar';
 import { useCallback, useMemo, useState } from 'react';
 import { type LayerId, useStore } from '../state/store';
 import {
@@ -186,6 +187,12 @@ export function MelodyRoulette() {
           </button>
         </div>
       </div>
+      <ModuleBar
+        parts={[['melody', 'Melody']]}
+        hasNotes={layers.main.notes.length + layers.counter.notes.length + layers.variation.notes.length > 0}
+        onClear={() => s.clearMelody()}
+        clearLabel="Clear all layers"
+      />
 
       <div className="roulette-grid">
         <Panel title="Generator" className="controls-panel">

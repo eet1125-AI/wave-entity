@@ -6,7 +6,7 @@ import { Icon } from './Icons';
 import { ExportAudio } from './ExportAudio';
 import { NOTE_NAMES, SCALES, TIME_SIGNATURES } from '../music/theory';
 
-function usePlaying() {
+export function usePlaying() {
   const [playing, setPlaying] = useState(engine.playing);
   useEffect(() => engine.subscribe(() => setPlaying(engine.playing)), []);
   return playing;
@@ -17,6 +17,7 @@ export function TransportBar() {
   const playing = usePlaying();
   const mix = useStore((s) => s.mix);
   const setMix = useStore((s) => s.setMix);
+  const solo = useStore((s) => s.solo);
   const mixHas = useStore(
     useShallow((s) => ({
       melody: s.roulette.layers.main.notes.length > 0,
@@ -148,9 +149,9 @@ export function TransportBar() {
         ).map(([k, label, has]) => (
           <button
             key={k}
-            className={`mix-btn ${mix[k] ? 'on' : ''} ${has ? 'has' : ''}`}
+            className={`mix-btn ${mix[k] ? 'on' : ''} ${has ? 'has' : ''} ${solo.includes(k) ? 'soloed' : ''} ${solo.length && !solo.includes(k) ? 'silenced' : ''}`}
             onClick={() => setMix({ [k]: !mix[k] })}
-            title={`${mix[k] ? 'Mute' : 'Unmute'} ${label}${has ? '' : ' (empty)'}`}
+            title={`${mix[k] ? 'Mute' : 'Unmute'} ${label}${has ? '' : ' (empty)'}${solo.includes(k) ? ' · soloed' : solo.length ? ' · silent while another part is soloed' : ''}`}
           >
             {label}
           </button>

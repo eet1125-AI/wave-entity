@@ -220,8 +220,13 @@ class AudioEngine {
       });
       if (track.sound808) {
         const bass = this.getBass(track.id, track.sound808);
-        bass.output.mute = track.muted;
+        // Note: Tone's .mute is undone by any later volume ramp, so muted tracks are
+        // silenced by not scheduling their notes at all (and cutting held notes).
         bass.output.volume.rampTo(track.sound808.volume + track.volumeDb, 0.05);
+        if (track.muted) {
+          bass.stop();
+          continue;
+        }
         part = new Tone.Part((time, ev) => {
           const durTicks = Math.max(1, Math.round(ev.note.duration * t.PPQ));
           const durSec = Tone.Time(`${durTicks}i`).toSeconds();
@@ -229,8 +234,11 @@ class AudioEngine {
         }, events);
       } else {
         const live = this.getLiveVoice(track.id, track.voice);
-        live.channel.mute = track.muted;
         live.channel.volume.rampTo(getVoice(track.voice).volume + track.volumeDb, 0.05);
+        if (track.muted) {
+          live.synth.releaseAll();
+          continue;
+        }
         part = new Tone.Part((time, ev) => {
           const freq = Tone.Frequency(ev.note.pitch, 'midi').toFrequency();
           const durTicks = Math.max(1, Math.round(ev.note.duration * t.PPQ));
