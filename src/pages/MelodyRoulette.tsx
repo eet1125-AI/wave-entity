@@ -13,7 +13,8 @@ import { uid } from '../music/types';
 import { PianoRoll } from '../components/PianoRoll';
 import { Panel, Segmented, Select, Slider } from '../components/controls';
 import { Icon } from '../components/Icons';
-import { VOICES, getVoice } from '../audio/voices';
+import { type VoiceId, getVoice } from '../audio/voices';
+import { InstrumentPicker, InstrumentSelect } from '../components/InstrumentPicker';
 import { engine } from '../audio/engine';
 import { type MidiTrackSpec, downloadMidi } from '../export/midi';
 
@@ -114,6 +115,15 @@ export function MelodyRoulette() {
 
   const preview = (pitch: number) => {
     if (settings.previewOnEdit) engine.previewNote(`preview-${activeLayer}`, active.voice, pitch, 0.3);
+  };
+
+  // Switching instrument plays a short chord on it so you hear the change straight away.
+  const setVoice = (l: LayerId, voice: VoiceId) => {
+    s.updateLayer(l, { voice });
+    if (engine.playing) return;
+    const base = 48 + root + (l === 'counter' ? 0 : 12);
+    const third = getScale(scaleId).minor ? 3 : 4;
+    [0, third, 7].forEach((iv, i) => window.setTimeout(() => engine.previewNote(`preview-${l}`, voice, base + iv, 0.9, 0.7), i * 40));
   };
 
   const exportOpts = { bpm, timeSignature: timeSig, root, scaleId };
@@ -227,13 +237,7 @@ export function MelodyRoulette() {
                   >
                     M
                   </button>
-                  <select value={layers[l].voice} onChange={(e) => s.updateLayer(l, { voice: e.target.value as never })} title="Sound">
-                    {VOICES.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name}
-                      </option>
-                    ))}
-                  </select>
+                  <InstrumentSelect value={layers[l].voice} onChange={(voice) => setVoice(l, voice)} />
                   <input
                     type="range"
                     min={-30}
@@ -255,6 +259,13 @@ export function MelodyRoulette() {
                 </button>
               </div>
             </div>
+
+            <InstrumentPicker
+              value={active.voice}
+              onChange={(v) => setVoice(activeLayer, v)}
+              label={LAYER_INFO[activeLayer].name}
+              color={LAYER_INFO[activeLayer].color}
+            />
 
             <div className="edit-bar">
               <button className="btn ghost sm icon" onClick={s.undo} disabled={!s.undoStack.length} title="Undo (Ctrl+Z)">

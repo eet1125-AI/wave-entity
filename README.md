@@ -25,6 +25,7 @@ That's it. Use Chrome or Edge for the best sound.
   - Bars (1, 2, 4, 8, 16), note density, note length, octave range, rhythmic complexity, swing, randomness.
   - Moods: dark, aggressive, emotional, mysterious, uplifting, eerie, futuristic.
   - **Generate**, **New variation** (unlimited), and **Surprise Me**.
+  - **Instrument picker**: Grand Piano (real sampled piano, the default), Electric Piano, Dark Felt Piano, Dark Organ, Analog Synth, Supersaw, Aggro Saw Lead, Retro Square, Dark Bell, Trap Pluck, Strings, Cinematic Pad and Sub Bass. Pick one and you hear it right away.
   - **Counter-melody** and **Answer variation** layers that complement the main melody, each with its own sound, volume and mute.
   - **Piano roll**: click to add, drag to move, drag the right edge to resize, double-click or right-click to delete, Shift-drag to select many, velocity lane, quantize, octave and semitone transpose, in-key step transpose, undo / redo.
   - **History** of every idea you generated, so you can always go back.
@@ -68,3 +69,7 @@ Stack: React, TypeScript, Vite, Tone.js (audio), @tonejs/midi (MIDI files), Zust
 The app's name is set in one place: `src/config.ts`.
 
 Every push to `main` builds and deploys to GitHub Pages through `.github/workflows/deploy.yml`.
+
+## Credits
+
+Grand Piano samples: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, licensed CC BY 3.0 (via the Tone.js audio repository).

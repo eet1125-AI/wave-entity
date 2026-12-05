@@ -89,8 +89,8 @@ export interface AppState {
 }
 
 const emptyLayers = (): Layers => ({
-  main: { notes: [], voice: 'darkBell', volumeDb: 0, muted: false },
-  counter: { notes: [], voice: 'darkPiano', volumeDb: -3, muted: false },
+  main: { notes: [], voice: 'grandPiano', volumeDb: 0, muted: false },
+  counter: { notes: [], voice: 'analogSynth', volumeDb: -3, muted: false },
   variation: { notes: [], voice: 'pluck', volumeDb: 0, muted: true },
 });
 
@@ -202,7 +202,13 @@ export const useStore = create<AppState>()(
     }),
     {
       name: `${APP_SLUG}-state-v1`,
-      version: 1,
+      version: 2,
+      // v2: the melody starts on Grand Piano instead of Dark Bell.
+      migrate: (persisted, version) => {
+        const st = persisted as Partial<AppState>;
+        if (version < 2 && st.roulette?.layers?.main?.voice === 'darkBell') st.roulette.layers.main.voice = 'grandPiano';
+        return st as AppState;
+      },
       // Undo stacks are session-only; everything else survives a reload.
       partialize: (s) => ({
         section: s.section,

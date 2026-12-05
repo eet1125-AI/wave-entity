@@ -1,6 +1,6 @@
 import * as Tone from 'tone';
 import type { Note } from '../music/types';
-import { type VoiceId, getVoice } from './voices';
+import { type PlayableInstrument, type VoiceId, getVoice } from './voices';
 
 export interface PlaybackTrack {
   id: string;
@@ -12,7 +12,7 @@ export interface PlaybackTrack {
 
 interface LiveVoice {
   voice: VoiceId;
-  synth: Tone.PolySynth;
+  synth: PlayableInstrument;
   chain: Tone.ToneAudioNode[];
   channel: Tone.Channel;
   reverbSend: Tone.Gain;
@@ -20,6 +20,16 @@ interface LiveVoice {
 }
 
 type Listener = () => void;
+
+/** Play a note; the sampled piano is skipped silently until its samples have loaded. */
+function trigger(inst: PlayableInstrument, freq: number, dur: Tone.Unit.Time, time: number, vel: number) {
+  if (inst instanceof Tone.Sampler && !inst.loaded) return;
+  try {
+    inst.triggerAttackRelease(freq, dur, time, vel);
+  } catch (err) {
+    console.warn('note skipped', err);
+  }
+}
 
 /**
  * The shared audio engine. Every tool plays through this one transport, so
@@ -133,7 +143,7 @@ class AudioEngine {
     if (existing) this.disposeVoice(trackId);
     const def = getVoice(voiceId);
     const { synth, chain } = def.build();
-    synth.maxPolyphony = 24;
+    if (synth instanceof Tone.PolySynth) synth.maxPolyphony = 24;
     const channel = new Tone.Channel({ volume: def.volume });
     synth.chain(...chain, channel);
     channel.connect(this.master);
@@ -180,7 +190,7 @@ class AudioEngine {
       const part = new Tone.Part<{ time: string; note: Note }>((time, ev) => {
         const freq = Tone.Frequency(ev.note.pitch, 'midi').toFrequency();
         const durTicks = Math.max(1, Math.round(ev.note.duration * t.PPQ));
-        live.synth.triggerAttackRelease(freq, `${durTicks}i`, time, ev.note.velocity);
+        trigger(live.synth, freq, `${durTicks}i`, time, ev.note.velocity);
       }, events);
       part.start(0);
       this.parts.push(part);
@@ -226,7 +236,7 @@ class AudioEngine {
   async previewNote(trackId: string, voice: VoiceId, pitch: number, durationSec = 0.35, velocity = 0.85) {
     await this.start();
     const live = this.getLiveVoice(trackId, voice);
-    live.synth.triggerAttackRelease(Tone.Frequency(pitch, 'midi').toFrequency(), durationSec, Tone.now() + 0.01, velocity);
+    trigger(live.synth, Tone.Frequency(pitch, 'midi').toFrequency(), durationSec, Tone.now() + 0.01, velocity);
   }
 }
 
