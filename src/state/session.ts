@@ -1,0 +1,39 @@
+import type { AppState } from './store';
+import type { PlaybackTrack } from '../audio/engine';
+import { chordsToNotes, progressionLength } from '../music/chords';
+
+export interface SessionPart {
+  key: 'melody' | 'counter' | 'answer' | 'chords' | 'bass' | 'b808' | 'mutation';
+  label: string;
+  track: PlaybackTrack;
+}
+
+/** Every part of the session as playable tracks, with mix/mute flags applied. */
+export function sessionParts(s: AppState): SessionPart[] {
+  const { layers, lengthBeats } = s.roulette;
+  const chordLen = progressionLength(s.chords.progression) || 16;
+  const parts: SessionPart[] = [
+    { key: 'melody', label: 'Melody', track: { id: 'roulette-main', notes: layers.main.notes, voice: layers.main.voice, volumeDb: layers.main.volumeDb, muted: layers.main.muted || !s.mix.melody, lengthBeats } },
+    { key: 'counter', label: 'Counter', track: { id: 'roulette-counter', notes: layers.counter.notes, voice: layers.counter.voice, volumeDb: layers.counter.volumeDb, muted: layers.counter.muted || !s.mix.melody, lengthBeats } },
+    { key: 'answer', label: 'Answer', track: { id: 'roulette-variation', notes: layers.variation.notes, voice: layers.variation.voice, volumeDb: layers.variation.volumeDb, muted: layers.variation.muted || !s.mix.melody, lengthBeats } },
+    { key: 'chords', label: 'Chords', track: { id: 'chords', notes: chordsToNotes(s.chords.progression, s.chords.rhythm), voice: s.chords.voice, volumeDb: s.chords.volumeDb, muted: !s.mix.chords, lengthBeats: chordLen } },
+    { key: 'bass', label: 'Bass', track: { id: 'bass', notes: s.chords.bass, voice: s.chords.bassVoice, volumeDb: s.chords.bassVolumeDb, muted: !s.mix.bass, lengthBeats: chordLen } },
+    { key: 'b808', label: '808', track: { id: '808', notes: s.lab808.notes, voice: 'subBass', volumeDb: 0, muted: !s.mix.b808, lengthBeats: s.lab808.lengthBeats, sound808: s.lab808.sound } },
+  ];
+  if (s.mutation.listen !== 'off') {
+    if (!s.mutation.withSession) parts.forEach((p) => (p.track.muted = true));
+    const a = s.mutation.listen === 'A';
+    parts.push({
+      key: 'mutation',
+      label: a ? 'Mutation A' : 'Mutation B',
+      track: { id: 'mutation', notes: a ? s.mutation.original : s.mutation.mutated, voice: s.mutation.voice, volumeDb: 0, muted: false, lengthBeats: a ? s.mutation.originalLength : s.mutation.mutatedLength },
+    });
+  }
+  return parts;
+}
+
+/** Loop length: the longest part that is playing. */
+export function sessionLoopBeats(parts: SessionPart[], fallback: number): number {
+  const lens = parts.filter((p) => p.track.notes.length && !p.track.muted).map((p) => p.track.lengthBeats ?? 16);
+  return lens.length ? Math.max(...lens) : fallback;
+}

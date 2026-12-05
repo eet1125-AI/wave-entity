@@ -1,6 +1,6 @@
 import * as Tone from 'tone';
 import type { Note } from '../music/types';
-import { type PlayableInstrument, type VoiceId, getVoice } from './voices';
+import { type PlayableInstrument, type VoiceId, getCustomPatch, getVoice } from './voices';
 import { Bass808, type Sound808 } from './bass808';
 
 export interface PlaybackTrack {
@@ -22,6 +22,12 @@ interface LiveVoice {
   channel: Tone.Channel;
   reverbSend: Tone.Gain;
   delaySend: Tone.Gain;
+  /** For Sound Lab sounds: rebuild when the saved patch changes. */
+  patchStamp: string;
+}
+
+function patchStamp(id: VoiceId): string {
+  return id.startsWith('custom:') ? JSON.stringify(getCustomPatch(id.slice(7)) ?? null) : '';
 }
 
 type Listener = () => void;
@@ -145,7 +151,7 @@ class AudioEngine {
 
   private getLiveVoice(trackId: string, voiceId: VoiceId): LiveVoice {
     const existing = this.voices.get(trackId);
-    if (existing && existing.voice === voiceId) return existing;
+    if (existing && existing.voice === voiceId && existing.patchStamp === patchStamp(voiceId)) return existing;
     if (existing) this.disposeVoice(trackId);
     const def = getVoice(voiceId);
     const { synth, chain } = def.build();
@@ -159,7 +165,7 @@ class AudioEngine {
     channel.connect(delaySend);
     reverbSend.connect(this.reverb);
     delaySend.connect(this.delay);
-    const live: LiveVoice = { voice: voiceId, synth, chain, channel, reverbSend, delaySend };
+    const live: LiveVoice = { voice: voiceId, synth, chain, channel, reverbSend, delaySend, patchStamp: patchStamp(voiceId) };
     this.voices.set(trackId, live);
     return live;
   }
@@ -275,6 +281,12 @@ class AudioEngine {
     if (!this.initialised) return -Infinity;
     const v = this.meter.getValue();
     return typeof v === 'number' ? v : Math.max(...v);
+  }
+
+  /** Connect an outside instrument (e.g. the Sound Lab synth) to the master bus. */
+  attach(node: { connect: (dest: Tone.InputNode) => unknown }) {
+    this.init();
+    node.connect(this.master);
   }
 
   async preview808(trackId: string, sound: Sound808, pitch: number, durationSec = 0.6) {

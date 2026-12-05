@@ -8,6 +8,9 @@ import { changeKey, fitToScale } from '../music/edit';
 import { type BassStyle, type Chord, type ChordParams, DEFAULT_CHORD_PARAMS, harmonyScale } from '../music/chords';
 import { type Pattern808Params, DEFAULT_808_PARAMS } from '../music/pattern808';
 import { type Sound808, styleSound } from '../audio/bass808';
+import { FACTORY_PATCHES, type SynthPatch } from '../audio/patch';
+import { setCustomPatches } from '../audio/voices';
+import type { BitDepth } from '../audio/wav';
 import type { VoiceId } from '../audio/voices';
 import { APP_SLUG } from '../config';
 
@@ -76,6 +79,38 @@ export interface Lab808State {
   followChords: boolean;
 }
 
+export interface SoundLabState {
+  patch: SynthPatch;
+  userPatches: SynthPatch[];
+  keyboardOctave: number;
+  renderNote: number;
+  renderChord: 'note' | 'minor' | 'major' | 'power';
+  renderSeconds: number;
+}
+
+export interface MutationState {
+  original: Note[];
+  originalLength: number;
+  mutated: Note[];
+  mutatedLength: number;
+  source: string;
+  intensity: number;
+  listen: 'off' | 'A' | 'B';
+  /** Play the comparison along with the rest of the session (otherwise solo). */
+  withSession: boolean;
+  voice: VoiceId;
+  steps: string[]; // applied mutation names, for the "recipe" line
+  history: { notes: Note[]; lengthBeats: number; steps: string[] }[];
+}
+
+export interface AudioExportSettings {
+  sampleRate: number;
+  bitDepth: BitDepth;
+  repeats: number;
+  tail: boolean;
+  normalize: boolean;
+}
+
 /** Which parts the global transport plays together. */
 export interface MixState {
   melody: boolean;
@@ -108,6 +143,9 @@ export interface AppState {
   chords: ChordsState;
   lab808: Lab808State;
   mix: MixState;
+  soundLab: SoundLabState;
+  mutation: MutationState;
+  audioExport: AudioExportSettings;
   settings: SettingsState;
   /** Notes handed from one tool to another (e.g. Roulette → Mutation). */
   shared: { melody: Note[] | null; from: string | null; lengthBeats: number };
@@ -137,6 +175,10 @@ export interface AppState {
   set808Params: (p: Partial<Pattern808Params>) => void;
   set808Sound: (p: Partial<Sound808>) => void;
   setMix: (p: Partial<MixState>) => void;
+  setSoundLab: (p: Partial<SoundLabState>) => void;
+  setPatch: (p: SynthPatch) => void;
+  setMutation: (p: Partial<MutationState>) => void;
+  setAudioExport: (p: Partial<AudioExportSettings>) => void;
   shareMelody: (notes: Note[], from: string, lengthBeats: number) => void;
   resetAll: () => void;
 }
@@ -184,6 +226,28 @@ const initialData = () => ({
     followChords: false,
   },
   mix: { melody: true, chords: true, bass: true, b808: true },
+  soundLab: {
+    patch: { ...FACTORY_PATCHES[0] },
+    userPatches: [] as SynthPatch[],
+    keyboardOctave: 3,
+    renderNote: 45,
+    renderChord: 'note' as const,
+    renderSeconds: 1.5,
+  },
+  mutation: {
+    original: [] as Note[],
+    originalLength: 16,
+    mutated: [] as Note[],
+    mutatedLength: 16,
+    source: '',
+    intensity: 0.5,
+    listen: 'off' as const,
+    withSession: false,
+    voice: 'grandPiano' as VoiceId,
+    steps: [] as string[],
+    history: [] as { notes: Note[]; lengthBeats: number; steps: string[] }[],
+  },
+  audioExport: { sampleRate: 48000, bitDepth: 24 as BitDepth, repeats: 1, tail: true, normalize: true },
   settings: { defaultVelocity: 0.8, previewOnEdit: true, midiFilePrefix: APP_SLUG, showNoteNames: true },
   shared: { melody: null, from: null, lengthBeats: 16 },
   undoStack: [] as Snapshot[],
@@ -286,6 +350,10 @@ export const useStore = create<AppState>()(
       set808Params: (p) => set((s) => ({ lab808: { ...s.lab808, params: { ...s.lab808.params, ...p } } })),
       set808Sound: (p) => set((s) => ({ lab808: { ...s.lab808, sound: { ...s.lab808.sound, ...p } } })),
       setMix: (p) => set((s) => ({ mix: { ...s.mix, ...p } })),
+      setSoundLab: (p) => set((s) => ({ soundLab: { ...s.soundLab, ...p } })),
+      setPatch: (patch) => set((s) => ({ soundLab: { ...s.soundLab, patch } })),
+      setMutation: (p) => set((s) => ({ mutation: { ...s.mutation, ...p } })),
+      setAudioExport: (p) => set((s) => ({ audioExport: { ...s.audioExport, ...p } })),
       shareMelody: (notes, from, lengthBeats) => set({ shared: { melody: cloneNotes(notes), from, lengthBeats } }),
       resetAll: () => set({ ...initialData() }),
     }),
@@ -313,6 +381,9 @@ export const useStore = create<AppState>()(
             sound: { ...current.lab808.sound, ...(p.lab808?.sound ?? {}) },
           },
           mix: { ...current.mix, ...(p.mix ?? {}) },
+          soundLab: { ...current.soundLab, ...(p.soundLab ?? {}) },
+          mutation: { ...current.mutation, ...(p.mutation ?? {}) },
+          audioExport: { ...current.audioExport, ...(p.audioExport ?? {}) },
           settings: { ...current.settings, ...(p.settings ?? {}) },
         };
       },
@@ -329,9 +400,18 @@ export const useStore = create<AppState>()(
         chords: s.chords,
         lab808: s.lab808,
         mix: s.mix,
+        soundLab: s.soundLab,
+        mutation: { ...s.mutation, listen: 'off' as MutationState['listen'] },
+        audioExport: s.audioExport,
         settings: s.settings,
         shared: s.shared,
       }),
     },
   ),
 );
+
+// Sound Lab sounds are playable on any track: keep the voice registry in sync.
+setCustomPatches(useStore.getState().soundLab.userPatches);
+useStore.subscribe((st, prev) => {
+  if (st.soundLab.userPatches !== prev.soundLab.userPatches) setCustomPatches(st.soundLab.userPatches);
+});

@@ -16,7 +16,7 @@ That's it. Use Chrome or Edge for the best sound.
 2. Click the small **install icon** at the right end of the address bar (a monitor with a down arrow). Or open the browser menu (⋮) and choose **Install WAVE ENTITY** / **Apps → Install this site as an app**.
 3. It now has its own icon on your desktop / Start menu / Dock and opens in its own window, like any other program. It also works offline.
 
-## What's in it right now (build steps 1 and 2)
+## What's in it right now (build steps 1–3)
 
 - **Dashboard** with every tool one click away.
 - **Global transport**: play / stop, BPM (type it, arrow keys, or tap tempo), time signature, session key and scale, metronome, master volume and level meter.
@@ -42,10 +42,25 @@ That's it. Use Chrome or Edge for the best sound.
   - Step sequencer: click to add notes or change their pitch, drag to change length, slide toggles, velocity lane, and an inspector for the selected step.
   - Sound: attack, decay, sustain, release, distortion, saturation, glide time, punch, sub character, tone, subtle pitch variation, Reese layer and volume, all live while it plays.
   - MIDI export with slides written as overlapping notes, which triggers glide on a mono/legato sampler or Serum with portamento.
+- **Sound Lab**
+  - Real synthesis: two oscillators (sine, triangle, saw, square) with octave, semitone, detune, level and up to 7 unison voices, plus a sub oscillator and noise.
+  - Low/band/high-pass filter with resonance and its own envelope, amp envelope, pitch envelope, LFO to filter, pitch or volume, mono mode with glide.
+  - Effects: distortion, saturation, chorus, delay and reverb. A single **Sound intensity** knob for brightness and drive.
+  - 25 presets across 11 categories (808, sub, Reese, aggressive bass, leads, dark pads, bells, plucks, keys, atmospheres, sci-fi FX), **Randomize** (category-aware) and **Chaos**.
+  - Playable keyboard: mouse/touch or your computer keys (A W S E D F T G Y H U J K…, Z/X for octave).
+  - Save your own sounds. Saved sounds appear under **My Sounds** in every instrument menu, so you can put them on the melody, chords, bass or any layer.
+  - Download the sound as a WAV (note or chord, hold time, sample rate, bit depth).
+- **Melody Mutation**
+  - Load the melody from Melody Roulette (or one you sent with "Send to Mutation"), or import any MIDI file.
+  - Reverse, invert, octave up/down, duplicate, new rhythm, rhythmic variation, longer/shorter notes, darker, more aggressive, more melodic, simplify, more complex, random variation and a Surprise mutation. Mutation intensity 0–100%.
+  - The original (A) is locked and never changes. Mutations stack on version B, with undo and "Back to original", and the recipe of what you applied.
+  - A/B compare buttons swap between original and mutated while it plays. B is editable in the piano roll with A shown as an outline.
+  - Send B back to Melody Roulette, and export A, B or both as MIDI.
+- **WAV export** (WAV button in the top bar): the full mix, each part as a separate stem, or both. 44.1/48/88.2/96 kHz, 16/24/32-bit float, 1–8 loop repeats, with or without the reverb tail. Stems are all the same length so they line up in Studio One.
 - **Everything plays together.** The MEL / CHD / BASS / 808 buttons in the top bar choose which parts the transport plays.
 - **MIDI export**: each layer on its own, or all layers as one multi-track file. Type 1 Standard MIDI at 480 PPQ, with tempo, time signature and key signature. Timing, velocity, length and pitch are kept exactly.
 
-Coming next: Sound Lab with WAV export and Melody Mutation (step 3), multi-track projects, full-song MIDI / WAV export and Serum settings export (step 4). Those sections are already in the menu and show what they'll do.
+Coming next: multi-track projects, full-song MIDI / WAV export and Serum settings export (step 4). Those sections are already in the menu and show what they'll do.
 
 ## Getting the MIDI into Studio One 7
 

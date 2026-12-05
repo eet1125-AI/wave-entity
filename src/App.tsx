@@ -1,7 +1,7 @@
-import { useEffect, useMemo } from 'react';
-import { chordsToNotes, progressionLength } from './music/chords';
-import { useStore } from './state/store';
-import { engine, type PlaybackTrack } from './audio/engine';
+import { useEffect } from 'react';
+import { sessionLoopBeats, sessionParts } from './state/session';
+import { type AppState, useStore } from './state/store';
+import { engine } from './audio/engine';
 import { Sidebar } from './components/Sidebar';
 import { TransportBar } from './components/TransportBar';
 import { Home } from './pages/Home';
@@ -10,6 +10,8 @@ import { ComingSoon } from './pages/ComingSoon';
 import { Settings } from './pages/Settings';
 import { ChordExplorer } from './pages/ChordExplorer';
 import { Lab808 } from './pages/Lab808';
+import { SoundLab } from './pages/SoundLab';
+import { Mutation } from './pages/Mutation';
 import { APP_NAME } from './config';
 
 /** Keeps the shared audio engine in step with global state. */
@@ -18,11 +20,7 @@ function useEngineSync() {
   const masterDb = useStore((s) => s.masterDb);
   const metronome = useStore((s) => s.metronome);
   const timeSig = useStore((s) => s.timeSig);
-  const layers = useStore((s) => s.roulette.layers);
-  const lengthBeats = useStore((s) => s.roulette.lengthBeats);
-  const chords = useStore((s) => s.chords);
-  const lab = useStore((s) => s.lab808);
-  const mix = useStore((s) => s.mix);
+  const lab808Sound = useStore((s) => s.lab808.sound);
 
   useEffect(() => engine.setBpm(bpm), [bpm]);
   useEffect(() => engine.setMasterVolume(masterDb), [masterDb]);
@@ -30,28 +28,25 @@ function useEngineSync() {
   useEffect(() => engine.setTimeSignature(timeSig), [timeSig]);
 
   // Every part of the session plays together on the shared transport; the mix toggles mute parts.
-  const chordNotes = useMemo(() => chordsToNotes(chords.progression, chords.rhythm), [chords.progression, chords.rhythm]);
-  const chordLen = progressionLength(chords.progression);
-
+  // Rebuild playback only when the notes / instruments / mix change (not on 808 knob tweaks).
   useEffect(() => {
-    const tracks: PlaybackTrack[] = (Object.keys(layers) as (keyof typeof layers)[]).map((id) => ({
-      id: `roulette-${id}`,
-      notes: layers[id].notes,
-      voice: layers[id].voice,
-      volumeDb: layers[id].volumeDb,
-      muted: layers[id].muted || !mix.melody,
-      lengthBeats,
-    }));
-    tracks.push({ id: 'chords', notes: chordNotes, voice: chords.voice, volumeDb: chords.volumeDb, muted: !mix.chords, lengthBeats: chordLen || 16 });
-    tracks.push({ id: 'bass', notes: chords.bass, voice: chords.bassVoice, volumeDb: chords.bassVolumeDb, muted: !mix.bass, lengthBeats: chordLen || 16 });
-    tracks.push({ id: '808', notes: lab.notes, voice: 'subBass', volumeDb: 0, muted: !mix.b808, lengthBeats: lab.lengthBeats, sound808: lab.sound });
-    const lens = tracks.filter((t) => t.notes.length && !t.muted).map((t) => t.lengthBeats ?? 16);
-    engine.setTracks(tracks, lens.length ? Math.max(...lens) : lengthBeats);
-    // Sound tweaks are applied live below, so they are not dependencies here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layers, lengthBeats, chordNotes, chordLen, chords.bass, chords.voice, chords.bassVoice, chords.volumeDb, chords.bassVolumeDb, lab.notes, lab.lengthBeats, mix]);
+    const keyOf = (s: AppState) => [s.roulette.layers, s.roulette.lengthBeats, s.chords.progression, s.chords.rhythm, s.chords.bass, s.chords.voice, s.chords.bassVoice, s.chords.volumeDb, s.chords.bassVolumeDb, s.lab808.notes, s.lab808.lengthBeats, s.mix, s.mutation.listen, s.mutation.withSession, s.mutation.original, s.mutation.mutated, s.mutation.voice, s.soundLab.userPatches];
+    const apply = (s: AppState) => {
+      const parts = sessionParts(s);
+      engine.setTracks(parts.map((p) => p.track), sessionLoopBeats(parts, s.roulette.lengthBeats));
+    };
+    apply(useStore.getState());
+    let prev = keyOf(useStore.getState());
+    return useStore.subscribe((s) => {
+      const next = keyOf(s);
+      if (next.some((v, i) => v !== prev[i])) {
+        prev = next;
+        apply(s);
+      }
+    });
+  }, []);
 
-  useEffect(() => engine.update808Sound('808', lab.sound), [lab.sound]);
+  useEffect(() => engine.update808Sound('808', lab808Sound), [lab808Sound]);
 }
 
 function useShortcuts() {
@@ -103,6 +98,12 @@ export default function App() {
       break;
     case 'lab808':
       page = <Lab808 />;
+      break;
+    case 'soundlab':
+      page = <SoundLab />;
+      break;
+    case 'mutation':
+      page = <Mutation />;
       break;
     default:
       page = <ComingSoon id={section} />;

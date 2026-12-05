@@ -3,8 +3,6 @@ import { getSection } from '../sections';
 import type { SectionId } from '../state/store';
 
 const PLANNED: Partial<Record<SectionId, string[]>> = {
-  soundlab: ['Bass, lead, pad, bell, pluck, keys and FX categories', 'Oscillators, filter, ADSR, LFO, distortion, reverb, delay, chorus', 'Random sound generator and presets', 'Playable keyboard', 'WAV export with sample rate and bit depth'],
-  mutation: ['Reverse, invert, re-rhythm, octave shift', 'Darker, more aggressive, more melodic, simpler, more complex', 'Mutation intensity 0 to 100%', 'Original always kept, A/B compare', 'MIDI import'],
   projects: ['Multi-track projects with volume and mute', 'Saved in your browser (no account)', 'Duplicate, rename and delete projects', 'Full-song MIDI and WAV export', 'Serum settings export'],
 };
 

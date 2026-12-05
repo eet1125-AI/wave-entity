@@ -3,6 +3,7 @@ import { useStore } from '../state/store';
 import { useShallow } from 'zustand/react/shallow';
 import { engine } from '../audio/engine';
 import { Icon } from './Icons';
+import { ExportAudio } from './ExportAudio';
 import { NOTE_NAMES, SCALES, TIME_SIGNATURES } from '../music/theory';
 
 function usePlaying() {
@@ -155,6 +156,8 @@ export function TransportBar() {
           </button>
         ))}
       </div>
+
+      <ExportAudio />
 
       <div className="t-group master">
         <span className="t-icon">

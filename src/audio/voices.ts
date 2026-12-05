@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
+import { PatchSynth, type SynthPatch } from './patch';
 
-export type VoiceId =
+export type BuiltinVoiceId =
   | 'grandPiano'
   | 'darkPiano'
   | 'softKeys'
@@ -15,10 +16,13 @@ export type VoiceId =
   | 'glassPad'
   | 'subBass';
 
-export type VoiceCategory = 'Keys' | 'Synths' | 'Bells & Plucks' | 'Pads & Strings' | 'Bass';
+/** Built-in voices, or a sound saved in the Sound Lab ("custom:<id>"). */
+export type VoiceId = BuiltinVoiceId | `custom:${string}`;
+
+export type VoiceCategory = 'Keys' | 'Synths' | 'Bells & Plucks' | 'Pads & Strings' | 'Bass' | 'My Sounds';
 
 /** Anything we can play notes on: synths and the sampled piano. */
-export type PlayableInstrument = Tone.PolySynth | Tone.Sampler;
+export type PlayableInstrument = Tone.PolySynth | Tone.Sampler | PatchSynth;
 
 const SAMPLE_BASE = `${import.meta.env.BASE_URL}samples/piano/`;
 
@@ -269,12 +273,46 @@ export const VOICES: VoiceDef[] = [
   },
 ];
 
+// Sounds saved in the Sound Lab, kept in sync from the store.
+const customPatches = new Map<string, SynthPatch>();
+export function setCustomPatches(patches: SynthPatch[]) {
+  customPatches.clear();
+  patches.forEach((p) => customPatches.set(p.id, p));
+}
+export function getCustomPatch(id: string): SynthPatch | undefined {
+  return customPatches.get(id);
+}
+
+const GM_BY_CATEGORY: Record<string, number> = {
+  '808 Bass': 38, 'Sub Bass': 38, 'Reese Bass': 39, 'Aggressive Bass': 39, 'Synth Lead': 81, 'Dark Pad': 89,
+  Bell: 14, Pluck: 45, Keys: 4, Atmosphere: 95, 'Sci-Fi FX': 103,
+};
+
 export function getVoice(id: VoiceId): VoiceDef {
+  if (id.startsWith('custom:')) {
+    const patch = customPatches.get(id.slice(7));
+    if (patch) {
+      return {
+        id,
+        name: patch.name,
+        category: 'My Sounds',
+        gmProgram: GM_BY_CATEGORY[patch.category] ?? 81,
+        reverbSend: -80, // the patch carries its own effects
+        delaySend: -80,
+        volume: 0,
+        build: () => ({ synth: new PatchSynth(patch), chain: [] }),
+      } as VoiceDef;
+    }
+  }
   return VOICES.find((v) => v.id === id) ?? VOICES[0];
 }
 
-export const VOICE_CATEGORIES: VoiceCategory[] = ['Keys', 'Synths', 'Bells & Plucks', 'Pads & Strings', 'Bass'];
+export const VOICE_CATEGORIES: VoiceCategory[] = ['Keys', 'Synths', 'Bells & Plucks', 'Pads & Strings', 'Bass', 'My Sounds'];
 
 export function voicesByCategory(): { category: VoiceCategory; voices: VoiceDef[] }[] {
-  return VOICE_CATEGORIES.map((category) => ({ category, voices: VOICES.filter((v) => v.category === category) }));
+  const mine = [...customPatches.keys()].map((id) => getVoice(`custom:${id}`));
+  return VOICE_CATEGORIES.map((category) => ({
+    category,
+    voices: category === 'My Sounds' ? mine : VOICES.filter((v) => v.category === category),
+  })).filter((g) => g.voices.length);
 }
