@@ -1,0 +1,266 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Note } from '../music/types';
+import { uid } from '../music/types';
+import { inScale, isBlackKey, noteName } from '../music/theory';
+import { engine } from '../audio/engine';
+
+interface Props {
+  notes: Note[];
+  lengthBeats: number;
+  beatsPerBar: number;
+  root: number;
+  scaleId: string;
+  lowPitch: number;
+  highPitch: number;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onCommit: (notes: Note[]) => void;
+  onPreview: (pitch: number) => void;
+}
+
+const STEP = 0.25;
+const CELL_W = 26;
+const ROW_H = 17;
+const KEYS_W = 48;
+const VEL_H = 46;
+const SLIDE_H = 24;
+
+type Drag = { kind: 'resize'; id: string; startX: number; orig: Note[] } | { kind: 'velocity'; orig: Note[] } | null;
+
+/** Monophonic step sequencer for 808s: one note per step, with length, velocity and slide lanes. */
+export function StepSequencer({ notes, lengthBeats, beatsPerBar, root, scaleId, lowPitch, highPitch, selectedId, onSelect, onCommit, onPreview }: Props) {
+  const steps = Math.round(lengthBeats / STEP);
+  const stepsPerBeat = 4;
+  const stepsPerBar = Math.round(beatsPerBar * 4);
+  const rows = useMemo(() => {
+    const r: number[] = [];
+    for (let p = highPitch; p >= lowPitch; p--) r.push(p);
+    return r;
+  }, [lowPitch, highPitch]);
+  const [draft, setDraft] = useState<Note[] | null>(null);
+  const dragRef = useRef<Drag>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const playRef = useRef<HTMLDivElement>(null);
+  const lastLen = useRef(2);
+  const shown = draft ?? notes;
+  const width = steps * CELL_W;
+  const height = rows.length * ROW_H;
+  const yOf = (p: number) => (highPitch - p) * ROW_H;
+
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      if (playRef.current) {
+        playRef.current.style.display = engine.playing ? 'block' : 'none';
+        if (engine.playing) playRef.current.style.transform = `translateX(${((engine.positionBeats() % lengthBeats) / STEP) * CELL_W}px)`;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [lengthBeats]);
+
+  const noteAtStep = (step: number) => notes.find((n) => Math.round(n.start / STEP) === step);
+
+  const onCellDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const rect = gridRef.current!.getBoundingClientRect();
+    const step = Math.floor((e.clientX - rect.left) / CELL_W);
+    const pitch = highPitch - Math.floor((e.clientY - rect.top) / ROW_H);
+    if (step < 0 || step >= steps || pitch < lowPitch || pitch > highPitch) return;
+    const existing = noteAtStep(step);
+    onPreview(pitch);
+    if (existing) {
+      // Mono: clicking another row on an occupied step re-pitches it.
+      onCommit(notes.map((n) => (n.id === existing.id ? { ...n, pitch } : n)));
+      onSelect(existing.id);
+      return;
+    }
+    // New note: fill up to the next note or the chosen length.
+    const next = notes.filter((n) => n.start > step * STEP).sort((a, b) => a.start - b.start)[0];
+    const maxSteps = Math.round(((next ? next.start : lengthBeats) - step * STEP) / STEP);
+    const n: Note = { id: uid(), pitch, start: step * STEP, duration: Math.max(1, Math.min(lastLen.current, maxSteps)) * STEP, velocity: 0.85 };
+    onCommit(trimPrev([...notes, n], n));
+    onSelect(n.id);
+  };
+
+  // A new note cuts the previous note short so the line stays monophonic.
+  const trimPrev = (all: Note[], added: Note) =>
+    all.map((x) => (x.id !== added.id && x.start < added.start && x.start + x.duration > added.start && !added.slide ? { ...x, duration: added.start - x.start } : x));
+
+  const onNoteDown = (e: React.PointerEvent, n: Note) => {
+    e.stopPropagation();
+    onSelect(n.id);
+    onPreview(n.pitch);
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    if (e.clientX > rect.right - 8) {
+      (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+      dragRef.current = { kind: 'resize', id: n.id, startX: e.clientX, orig: notes };
+    }
+  };
+
+  const onMove = (e: React.PointerEvent) => {
+    const d = dragRef.current;
+    if (!d) return;
+    if (d.kind === 'resize') {
+      const dSteps = Math.round((e.clientX - d.startX) / CELL_W);
+      const n = d.orig.find((x) => x.id === d.id)!;
+      const next = d.orig.filter((x) => x.start > n.start).sort((a, b) => a.start - b.start)[0];
+      const maxEnd = next ? next.start + (next.slide ? STEP : 0) : lengthBeats;
+      const dur = Math.max(STEP, Math.min(maxEnd - n.start, n.duration + dSteps * STEP));
+      setDraft(d.orig.map((x) => (x.id === d.id ? { ...x, duration: dur } : x)));
+    } else if (d.kind === 'velocity') {
+      applyVel(e, d.orig);
+    }
+  };
+
+  const onUp = () => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (draft) {
+      if (d?.kind === 'resize') {
+        const r = draft.find((x) => x.id === d.id);
+        if (r) lastLen.current = Math.round(r.duration / STEP);
+      }
+      onCommit(draft);
+    }
+    setDraft(null);
+  };
+
+  const applyVel = (e: React.PointerEvent, base: Note[]) => {
+    const lane = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const step = Math.floor((e.clientX - lane.left) / CELL_W);
+    const v = Math.max(0.05, Math.min(1, 1 - (e.clientY - lane.top) / VEL_H));
+    const src = draft ?? base;
+    const target = src.find((n) => Math.round(n.start / STEP) === step);
+    if (target) setDraft(src.map((n) => (n.id === target.id ? { ...n, velocity: v } : n)));
+  };
+
+  const toggleSlide = (n: Note) => {
+    const turnOn = !n.slide;
+    const sorted = [...notes].sort((a, b) => a.start - b.start);
+    const idx = sorted.findIndex((x) => x.id === n.id);
+    const prev = sorted[idx - 1];
+    onCommit(
+      notes.map((x) => {
+        if (x.id === n.id) return { ...x, slide: turnOn };
+        // Turning a slide on stretches the previous note to meet this one, so the glide is audible.
+        if (turnOn && prev && x.id === prev.id && x.start + x.duration < n.start) return { ...x, duration: n.start - x.start };
+        return x;
+      }),
+    );
+  };
+
+  // Slide connectors: diagonal from the end of the previous note into the sliding note.
+  const sorted = [...shown].sort((a, b) => a.start - b.start);
+  const connectors = sorted
+    .map((n, i) => ({ n, prev: sorted[i - 1] }))
+    .filter(({ n, prev }) => n.slide && prev)
+    .map(({ n, prev }) => ({
+      id: n.id,
+      x1: (n.start / STEP) * CELL_W - 2,
+      y1: yOf(prev!.pitch) + ROW_H / 2,
+      x2: (n.start / STEP) * CELL_W + 8,
+      y2: yOf(n.pitch) + ROW_H / 2,
+    }));
+
+  return (
+    <div className="stepseq" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+      <div className="ss-scroll">
+        <div className="ss-inner" style={{ width: width + KEYS_W, height: height + VEL_H + SLIDE_H + 20 }}>
+          <div className="ss-head" style={{ left: KEYS_W, width }}>
+            {Array.from({ length: steps }, (_, i) => (
+              <span key={i} className={i % stepsPerBar === 0 ? 'bar' : i % stepsPerBeat === 0 ? 'beat' : ''} style={{ left: i * CELL_W, width: CELL_W }}>
+                {i % stepsPerBar === 0 ? i / stepsPerBar + 1 : i % stepsPerBeat === 0 ? '·' : ''}
+              </span>
+            ))}
+          </div>
+          <div className="ss-keys" style={{ top: 20, height }}>
+            {rows.map((p) => (
+              <div key={p} className={`ss-key ${isBlackKey(p) ? 'black' : 'white'} ${(p - root) % 12 === 0 ? 'root' : ''}`} style={{ height: ROW_H }} onPointerDown={() => onPreview(p)}>
+                {noteName(p)}
+              </div>
+            ))}
+          </div>
+          <div ref={gridRef} className="ss-grid" style={{ left: KEYS_W, top: 20, width, height }} onPointerDown={onCellDown} onContextMenu={(e) => e.preventDefault()}>
+            {rows.map((p) => (
+              <div key={p} className={`ss-row ${inScale(p, root, scaleId) ? 'in-key' : ''} ${(p - root) % 12 === 0 ? 'root-row' : ''}`} style={{ top: yOf(p), height: ROW_H }} />
+            ))}
+            {Array.from({ length: steps + 1 }, (_, i) => (
+              <div key={i} className={`ss-vline ${i % stepsPerBar === 0 ? 'bar' : i % stepsPerBeat === 0 ? 'beat' : ''}`} style={{ left: i * CELL_W }} />
+            ))}
+            <svg className="ss-slides" width={width} height={height}>
+              {connectors.map((c) => (
+                <line key={c.id} x1={c.x1} y1={c.y1} x2={c.x2} y2={c.y2} />
+              ))}
+            </svg>
+            {shown.map((n) => (
+              <div
+                key={n.id}
+                className={`ss-note ${n.id === selectedId ? 'selected' : ''} ${n.slide ? 'slide' : ''}`}
+                style={{
+                  left: (n.start / STEP) * CELL_W + 1,
+                  top: yOf(n.pitch) + 1,
+                  width: Math.max(8, (n.duration / STEP) * CELL_W - 2),
+                  height: ROW_H - 2,
+                  opacity: 0.45 + n.velocity * 0.55,
+                }}
+                onPointerDown={(e) => onNoteDown(e, n)}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onCommit(notes.filter((x) => x.id !== n.id));
+                  onSelect(null);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onCommit(notes.filter((x) => x.id !== n.id));
+                  onSelect(null);
+                }}
+                title={`${noteName(n.pitch)}${n.slide ? ' · slide' : ''} · vel ${Math.round(n.velocity * 127)}`}
+              >
+                <span>{noteName(n.pitch)}</span>
+                <i className="ss-resize" />
+              </div>
+            ))}
+            <div className="ss-playhead" ref={playRef} style={{ height }} />
+          </div>
+          <div className="ss-lane-label" style={{ top: height + 20, height: SLIDE_H }}>
+            SLIDE
+          </div>
+          <div className="ss-slide-lane" style={{ left: KEYS_W, top: height + 20, width, height: SLIDE_H }}>
+            {sorted.map((n, i) =>
+              i === 0 ? null : (
+                <button
+                  key={n.id}
+                  className={`ss-slide-btn ${n.slide ? 'on' : ''}`}
+                  style={{ left: (n.start / STEP) * CELL_W + 2, width: CELL_W - 4 }}
+                  onClick={() => toggleSlide(n)}
+                  title={n.slide ? 'Slide on (glides from the previous note)' : 'Add a slide into this note'}
+                >
+                  S
+                </button>
+              ),
+            )}
+          </div>
+          <div className="ss-lane-label" style={{ top: height + 20 + SLIDE_H, height: VEL_H }}>
+            VEL
+          </div>
+          <div
+            className="ss-vel-lane"
+            style={{ left: KEYS_W, top: height + 20 + SLIDE_H, width, height: VEL_H }}
+            onPointerDown={(e) => {
+              (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+              dragRef.current = { kind: 'velocity', orig: notes };
+              applyVel(e, notes);
+            }}
+          >
+            {shown.map((n) => (
+              <div key={n.id} className="ss-vel" style={{ left: (n.start / STEP) * CELL_W + 6, width: CELL_W - 12, height: n.velocity * (VEL_H - 4) }} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

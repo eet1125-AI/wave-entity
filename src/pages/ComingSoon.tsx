@@ -3,8 +3,6 @@ import { getSection } from '../sections';
 import type { SectionId } from '../state/store';
 
 const PLANNED: Partial<Record<SectionId, string[]>> = {
-  chords: ['Progressions by key, scale, mood, genre and complexity', 'Chord names, notes and piano-roll view', 'Inversions, voicings, 7ths, 9ths and more', 'Melodies and basslines that fit the chords', 'Send chords to Melody Roulette'],
-  lab808: ['Step sequencer grid with pitch, length, slides and velocity', 'Seven 808 styles, from deep clean to Reese', 'Glide time, distortion, saturation and ADSR', 'Patterns that follow the session key', 'MIDI export with slides preserved'],
   soundlab: ['Bass, lead, pad, bell, pluck, keys and FX categories', 'Oscillators, filter, ADSR, LFO, distortion, reverb, delay, chorus', 'Random sound generator and presets', 'Playable keyboard', 'WAV export with sample rate and bit depth'],
   mutation: ['Reverse, invert, re-rhythm, octave shift', 'Darker, more aggressive, more melodic, simpler, more complex', 'Mutation intensity 0 to 100%', 'Original always kept, A/B compare', 'MIDI import'],
   projects: ['Multi-track projects with volume and mute', 'Saved in your browser (no account)', 'Duplicate, rename and delete projects', 'Full-song MIDI and WAV export', 'Serum settings export'],

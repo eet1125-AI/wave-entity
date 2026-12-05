@@ -22,6 +22,9 @@ interface Props {
   defaultVelocity?: number;
   onCommit: (notes: Note[]) => void;
   onPreview?: (pitch: number) => void;
+  /** Display only (no editing, no velocity lane). */
+  readOnly?: boolean;
+  maxHeight?: number;
 }
 
 const ROW_H = 14;
@@ -49,6 +52,8 @@ export function PianoRoll({
   defaultVelocity = 0.8,
   onCommit,
   onPreview,
+  readOnly = false,
+  maxHeight,
 }: Props) {
   const [zoom, setZoom] = useState(64); // px per beat
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -143,7 +148,7 @@ export function PianoRoll({
   );
 
   const onGridPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || readOnly) return;
     const pt = pointFromEvent(e);
     if (pt.pitch < lo || pt.pitch > hi) return;
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -170,7 +175,10 @@ export function PianoRoll({
 
   const onNotePointerDown = (e: React.PointerEvent, n: Note) => {
     e.stopPropagation();
-    if (e.button === 2) return;
+    if (e.button === 2 || readOnly) {
+      if (readOnly) onPreview?.(n.pitch);
+      return;
+    }
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     const pt = pointFromEvent(e);
     let sel = selected;
@@ -260,6 +268,7 @@ export function PianoRoll({
   };
 
   const deleteNote = (id: string) => {
+    if (readOnly) return;
     onCommit(notes.filter((n) => n.id !== id));
     setSelected((s) => {
       const c = new Set(s);
@@ -270,6 +279,7 @@ export function PianoRoll({
 
   // Keyboard editing while the roll is focused.
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (readOnly) return;
     const mod = e.ctrlKey || e.metaKey;
     if ((e.key === 'Delete' || e.key === 'Backspace') && selected.size) {
       e.preventDefault();
@@ -356,7 +366,7 @@ export function PianoRoll({
   return (
     <div className="pianoroll" tabIndex={0} onKeyDown={onKeyDown}>
       <div className="pr-toolbar">
-        <span className="pr-hint">
+        <span className="pr-hint" style={readOnly ? { visibility: 'hidden' } : undefined}>
           Click to add · drag to move · drag right edge to resize · double-click to delete · Shift-drag to select · Alt = free
         </span>
         <div className="pr-zoom">
@@ -368,8 +378,8 @@ export function PianoRoll({
           </button>
         </div>
       </div>
-      <div className="pr-scroll" ref={scrollRef} onScroll={onScroll}>
-        <div className="pr-inner" style={{ width: width + KEYS_W, height: height + VEL_H + 22 }}>
+      <div className="pr-scroll" ref={scrollRef} onScroll={onScroll} style={maxHeight ? { maxHeight } : undefined}>
+        <div className="pr-inner" style={{ width: width + KEYS_W, height: height + (readOnly ? 0 : VEL_H) + 22 }}>
           <div className="pr-ruler" ref={rulerRef} style={{ left: KEYS_W, width }}>
             {Array.from({ length: bars }, (_, i) => (
               <div key={i} className="pr-bar-num" style={{ left: beatToX(i * beatsPerBar) }}>
@@ -414,7 +424,7 @@ export function PianoRoll({
             {shown.map((n) => (
               <div
                 key={n.id}
-                className={`pr-note ${selected.has(n.id) ? 'selected' : ''}`}
+                className={`pr-note ${selected.has(n.id) ? 'selected' : ''} ${n.slide ? 'slide' : ''}`}
                 style={{
                   left: beatToX(n.start),
                   top: pitchToY(n.pitch) + 1,
@@ -454,6 +464,7 @@ export function PianoRoll({
             )}
             <div className="pr-playhead" ref={playheadRef} style={{ height }} />
           </div>
+          {!readOnly && (<>
           <div className="pr-vel-label" ref={velLabelRef} style={{ top: height + 22, height: VEL_H }}>
             VEL
           </div>
@@ -472,6 +483,7 @@ export function PianoRoll({
               />
             ))}
           </div>
+          </>)}
         </div>
       </div>
     </div>

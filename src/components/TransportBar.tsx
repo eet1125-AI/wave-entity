@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
+import { useShallow } from 'zustand/react/shallow';
 import { engine } from '../audio/engine';
 import { Icon } from './Icons';
 import { NOTE_NAMES, SCALES, TIME_SIGNATURES } from '../music/theory';
@@ -13,6 +14,16 @@ function usePlaying() {
 export function TransportBar() {
   const { bpm, masterDb, metronome, root, scaleId, timeSig, setBpm, setMasterDb, setMetronome, setKey, setTimeSig } = useStore();
   const playing = usePlaying();
+  const mix = useStore((s) => s.mix);
+  const setMix = useStore((s) => s.setMix);
+  const mixHas = useStore(
+    useShallow((s) => ({
+      melody: s.roulette.layers.main.notes.length > 0,
+      chords: s.chords.progression.length > 0,
+      bass: s.chords.bass.length > 0,
+      b808: s.lab808.notes.length > 0,
+    })),
+  );
   const meterRef = useRef<HTMLDivElement>(null);
   const posRef = useRef<HTMLSpanElement>(null);
   const [bpmText, setBpmText] = useState(String(bpm));
@@ -123,6 +134,26 @@ export function TransportBar() {
         <button className={`t-btn sm ${metronome ? 'on' : ''}`} onClick={() => setMetronome(!metronome)} title="Metronome" aria-pressed={metronome}>
           <Icon.metro />
         </button>
+      </div>
+
+      <div className="t-group mix" title="Parts the transport plays together">
+        {(
+          [
+            ['melody', 'MEL', mixHas.melody],
+            ['chords', 'CHD', mixHas.chords],
+            ['bass', 'BASS', mixHas.bass],
+            ['b808', '808', mixHas.b808],
+          ] as const
+        ).map(([k, label, has]) => (
+          <button
+            key={k}
+            className={`mix-btn ${mix[k] ? 'on' : ''} ${has ? 'has' : ''}`}
+            onClick={() => setMix({ [k]: !mix[k] })}
+            title={`${mix[k] ? 'Mute' : 'Unmute'} ${label}${has ? '' : ' (empty)'}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       <div className="t-group master">

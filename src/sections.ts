@@ -14,8 +14,8 @@ export interface SectionDef {
 export const SECTIONS: SectionDef[] = [
   { id: 'home', name: 'Dashboard', short: 'Home', icon: Icon.home, blurb: 'Start here.', step: 1 },
   { id: 'roulette', name: 'Melody Roulette', short: 'Roulette', icon: Icon.dice, blurb: 'Spin up melodies by key, scale and mood, then edit them in the piano roll and export MIDI.', step: 1 },
-  { id: 'chords', name: 'Chord Explorer', short: 'Chords', icon: Icon.chords, blurb: 'Mood-driven chord progressions with voicings, inversions, extensions, plus fitting melodies and basslines.', step: 2 },
-  { id: 'lab808', name: '808 Laboratory', short: '808 Lab', icon: Icon.bass, blurb: 'A step sequencer for 808s with slides, glides, distortion and seven 808 styles.', step: 2 },
+  { id: 'chords', name: 'Chord Explorer', short: 'Chords', icon: Icon.chords, blurb: 'Mood-driven chord progressions with voicings, inversions, extensions, plus fitting melodies and basslines.', step: 1 },
+  { id: 'lab808', name: '808 Laboratory', short: '808 Lab', icon: Icon.bass, blurb: 'A step sequencer for 808s with slides, glides, distortion and seven 808 styles.', step: 1 },
   { id: 'soundlab', name: 'Sound Lab', short: 'Sound Lab', icon: Icon.wave, blurb: 'Real-time synth design with presets, a randomiser, a playable keyboard and WAV export.', step: 3 },
   { id: 'mutation', name: 'Melody Mutation', short: 'Mutation', icon: Icon.dna, blurb: 'Reverse, invert, darken, simplify or scramble a melody while always keeping the original.', step: 3 },
   { id: 'projects', name: 'My Projects', short: 'Projects', icon: Icon.folder, blurb: 'Multi-track projects saved in your browser, with full-song MIDI and WAV export.', step: 4 },

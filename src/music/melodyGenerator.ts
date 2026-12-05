@@ -30,6 +30,8 @@ export interface MelodyParams {
   randomness: number; // 0..1 how far phrases stray from the motif
   mood: Mood;
   seed?: number;
+  /** Optional chord timeline: strong-beat notes land on chord tones. */
+  chords?: { start: number; end: number; pcs: number[] }[];
 }
 
 export const DEFAULT_MELODY_PARAMS: MelodyParams = {
@@ -256,6 +258,39 @@ function resolveEnding(notes: { step: number; len: number; pitch: number; vel: n
   if (near.length) last.pitch = near[0];
 }
 
+/** Pull notes onto chord tones: always on beat 1 of a chord, usually on other beats. */
+function fitToChords(
+  rng: Rng,
+  notes: { step: number; len: number; pitch: number; vel: number }[],
+  chords: { start: number; end: number; pcs: number[] }[],
+  pool: number[],
+) {
+  const total = chords[chords.length - 1].end;
+  for (const n of notes) {
+    const beat = (n.step * STEP) % total;
+    const slot = chords.find((c) => beat >= c.start - 1e-6 && beat < c.end - 1e-6);
+    if (!slot) continue;
+    const pc = ((n.pitch % 12) + 12) % 12;
+    if (slot.pcs.includes(pc)) continue;
+    const chordStart = Math.abs(beat - slot.start) < 1e-6;
+    const strong = n.step % 4 === 0 || n.len >= 4;
+    const p = chordStart ? 1 : strong ? 0.85 : n.step % 2 === 0 ? 0.35 : 0.15;
+    if (!rng.chance(p)) continue;
+    const cands = pool.filter((x) => slot.pcs.includes(((x % 12) + 12) % 12));
+    if (!cands.length) {
+      // Pool has no chord tone (exotic scale): use the chromatic chord tone nearest the note.
+      let best = n.pitch;
+      for (let d = 1; d <= 6; d++) {
+        if (slot.pcs.includes((pc + d) % 12)) { best = n.pitch + d; break; }
+        if (slot.pcs.includes((pc - d + 12) % 12)) { best = n.pitch - d; break; }
+      }
+      n.pitch = best;
+      continue;
+    }
+    n.pitch = cands.reduce((a, b) => (Math.abs(b - n.pitch) < Math.abs(a - n.pitch) ? b : a));
+  }
+}
+
 export interface GeneratedMelody {
   notes: Note[];
   seed: number;
@@ -295,6 +330,7 @@ export function generateMelody(params: MelodyParams): GeneratedMelody {
     }
   }
   resolveEnding(raw, params, pool);
+  if (params.chords?.length) fitToChords(rng, raw, params.chords, pool);
 
   // Optional chromatic colour: approach a note from a semitone below.
   const notes: Note[] = [];

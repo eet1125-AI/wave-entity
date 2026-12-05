@@ -5,6 +5,8 @@ export interface Note {
   start: number; // beats
   duration: number; // beats
   velocity: number; // 0..1
+  /** 808: glide into this note from the previous one. */
+  slide?: boolean;
 }
 
 export interface Clip {

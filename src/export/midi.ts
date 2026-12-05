@@ -10,7 +10,15 @@ export interface MidiTrackSpec {
   notes: Note[];
   /** General MIDI program number (0-127), so a plain GM player picks a sensible sound. */
   program?: number;
+  /**
+   * 808 slides: a note that slides is written overlapping the previous note,
+   * which is how mono/legato synths and samplers (e.g. Studio One's Sample One) trigger glide.
+   */
+  legatoSlides?: boolean;
 }
+
+/** Overlap used to signal a slide in MIDI (1/16 of a beat). */
+export const SLIDE_OVERLAP_TICKS = 30;
 
 export interface MidiExportOptions {
   bpm: number;
@@ -45,16 +53,22 @@ export function buildMidi(tracks: MidiTrackSpec[], opts: MidiExportOptions): Uin
     track.channel = channel;
     channel = channel === 8 ? 10 : (channel + 1) % 16; // skip channel 10 (drums)
     if (t.program !== undefined) track.instrument.number = t.program;
-    for (const n of t.notes) {
+    const sorted = [...t.notes].sort((a, b) => a.start - b.start);
+    sorted.forEach((n, i) => {
       const ticks = Math.max(0, Math.round(n.start * PPQ));
-      const durationTicks = Math.max(1, Math.round(n.duration * PPQ));
+      let durationTicks = Math.max(1, Math.round(n.duration * PPQ));
+      const next = sorted[i + 1];
+      if (t.legatoSlides && next?.slide) {
+        const nextTicks = Math.round(next.start * PPQ);
+        durationTicks = Math.max(durationTicks, nextTicks - ticks + SLIDE_OVERLAP_TICKS);
+      }
       track.addNote({
         midi: Math.max(0, Math.min(127, Math.round(n.pitch))),
         ticks,
         durationTicks,
         velocity: Math.max(1 / 127, Math.min(1, n.velocity)),
       });
-    }
+    });
   }
   const bytes = midi.toArray();
   if (keySig) {

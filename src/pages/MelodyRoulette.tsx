@@ -10,6 +10,7 @@ import {
 import { MOODS, NOTE_NAMES, SCALES, getScale, keyLabel } from '../music/theory';
 import { quantize, transpose, transposeInKey } from '../music/edit';
 import { uid } from '../music/types';
+import { chordName, chordSlots, progressionLength } from '../music/chords';
 import { PianoRoll } from '../components/PianoRoll';
 import { Panel, Segmented, Select, Slider } from '../components/controls';
 import { Icon } from '../components/Icons';
@@ -40,6 +41,7 @@ export function MelodyRoulette() {
   const s = useStore();
   const { roulette, root, scaleId, timeSig, bpm, settings } = s;
   const { params, layers, activeLayer, lengthBeats, grid, history } = roulette;
+  const progression = s.chords.progression;
   const bpb = timeSig[0] * (4 / timeSig[1]);
   const [toast, setToast] = useState<string | null>(null);
   const flash = (m: string) => {
@@ -52,7 +54,17 @@ export function MelodyRoulette() {
 
   const generate = useCallback(
     async (override?: Partial<typeof params>, label?: string) => {
-      const p = { ...params, ...override, root, scaleId, beatsPerBar: bpb, seed: override?.seed };
+      const follow = roulette.followChords && progression.length > 0;
+      const chordLen = progressionLength(progression);
+      const p = {
+        ...params,
+        ...override,
+        root,
+        scaleId,
+        beatsPerBar: bpb,
+        seed: override?.seed,
+        ...(follow ? { chords: chordSlots(progression), bars: Math.max(1, Math.ceil(chordLen / bpb)) } : {}),
+      };
       const g = generateMelody(p);
       // Keep counter/answer in sync with the new melody only if they were in use.
       s.commitNotes('main', g.notes, g.lengthBeats);
@@ -70,7 +82,7 @@ export function MelodyRoulette() {
       });
       if (!engine.playing) await engine.play();
     },
-    [params, root, scaleId, bpb, layers.counter.notes.length, layers.variation.notes.length, s],
+    [params, root, scaleId, bpb, layers.counter.notes.length, layers.variation.notes.length, s, roulette.followChords, progression],
   );
 
   const surprise = async () => {
@@ -217,6 +229,16 @@ export function MelodyRoulette() {
               onChange={(octaveHigh) => s.setParams({ octaveHigh, octaveLow: Math.min(octaveHigh, params.octaveLow) })}
             />
           </div>
+          <label className={`check ${progression.length ? '' : 'disabled'}`} title={progression.length ? '' : 'Generate chords in the Chord Explorer first'}>
+            <input
+              type="checkbox"
+              disabled={!progression.length}
+              checked={roulette.followChords && progression.length > 0}
+              onChange={(e) => useStore.setState((st) => ({ roulette: { ...st.roulette, followChords: e.target.checked } }))}
+            />
+            Fit melody to Chord Explorer chords
+          </label>
+          {roulette.followChords && progression.length > 0 && <p className="fine chord-line">{progression.map(chordName).join('  ·  ')}</p>}
           <p className="fine">Changing the key moves your current melody with it.</p>
         </Panel>
 

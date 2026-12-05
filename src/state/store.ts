@@ -5,6 +5,9 @@ import { cloneNotes } from '../music/types';
 import { type MelodyParams, DEFAULT_MELODY_PARAMS } from '../music/melodyGenerator';
 import { beatsPerBar } from '../music/theory';
 import { changeKey, fitToScale } from '../music/edit';
+import { type BassStyle, type Chord, type ChordParams, DEFAULT_CHORD_PARAMS, harmonyScale } from '../music/chords';
+import { type Pattern808Params, DEFAULT_808_PARAMS } from '../music/pattern808';
+import { type Sound808, styleSound } from '../audio/bass808';
 import type { VoiceId } from '../audio/voices';
 import { APP_SLUG } from '../config';
 
@@ -38,6 +41,47 @@ export interface RouletteState {
   lengthBeats: number;
   grid: number; // beats
   history: HistoryEntry[];
+  /** Generate melodies over the Chord Explorer progression. */
+  followChords: boolean;
+}
+
+export interface ChordFavorite {
+  id: string;
+  name: string;
+  createdAt: number;
+  params: ChordParams;
+  progression: Chord[];
+}
+
+export type ChordRhythm = 'block' | 'stabs' | 'arp';
+
+export interface ChordsState {
+  params: ChordParams;
+  progression: Chord[];
+  rhythm: ChordRhythm;
+  voice: VoiceId;
+  volumeDb: number;
+  bass: Note[];
+  bassStyle: BassStyle;
+  bassVoice: VoiceId;
+  bassVolumeDb: number;
+  favorites: ChordFavorite[];
+}
+
+export interface Lab808State {
+  params: Pattern808Params;
+  sound: Sound808;
+  notes: Note[];
+  lengthBeats: number;
+  followChords: boolean;
+}
+
+/** Which parts the global transport plays together. */
+export interface MixState {
+  melody: boolean;
+  chords: boolean;
+  bass: boolean;
+  b808: boolean;
 }
 
 export interface SettingsState {
@@ -61,6 +105,9 @@ export interface AppState {
   scaleId: string;
   timeSig: [number, number];
   roulette: RouletteState;
+  chords: ChordsState;
+  lab808: Lab808State;
+  mix: MixState;
   settings: SettingsState;
   /** Notes handed from one tool to another (e.g. Roulette → Mutation). */
   shared: { melody: Note[] | null; from: string | null; lengthBeats: number };
@@ -84,6 +131,12 @@ export interface AppState {
   undo: () => void;
   redo: () => void;
   setSettings: (p: Partial<SettingsState>) => void;
+  setChords: (p: Partial<ChordsState>) => void;
+  setChordParams: (p: Partial<ChordParams>) => void;
+  set808: (p: Partial<Lab808State>) => void;
+  set808Params: (p: Partial<Pattern808Params>) => void;
+  set808Sound: (p: Partial<Sound808>) => void;
+  setMix: (p: Partial<MixState>) => void;
   shareMelody: (notes: Note[], from: string, lengthBeats: number) => void;
   resetAll: () => void;
 }
@@ -109,7 +162,28 @@ const initialData = () => ({
     lengthBeats: DEFAULT_MELODY_PARAMS.bars * 4,
     grid: 0.25,
     history: [] as HistoryEntry[],
+    followChords: false,
   },
+  chords: {
+    params: { ...DEFAULT_CHORD_PARAMS },
+    progression: [] as Chord[],
+    rhythm: 'block' as ChordRhythm,
+    voice: 'grandPiano' as VoiceId,
+    volumeDb: -2,
+    bass: [] as Note[],
+    bassStyle: 'trap' as BassStyle,
+    bassVoice: 'subBass' as VoiceId,
+    bassVolumeDb: 0,
+    favorites: [] as ChordFavorite[],
+  },
+  lab808: {
+    params: { ...DEFAULT_808_PARAMS },
+    sound: styleSound(DEFAULT_808_PARAMS.style),
+    notes: [] as Note[],
+    lengthBeats: DEFAULT_808_PARAMS.bars * 4,
+    followChords: false,
+  },
+  mix: { melody: true, chords: true, bass: true, b808: true },
   settings: { defaultVelocity: 0.8, previewOnEdit: true, midiFilePrefix: APP_SLUG, showNoteNames: true },
   shared: { melody: null, from: null, lengthBeats: 16 },
   undoStack: [] as Snapshot[],
@@ -134,9 +208,18 @@ export const useStore = create<AppState>()(
           const layers = Object.fromEntries(
             Object.entries(s.roulette.layers).map(([k, l]) => [k, { ...l, notes: move(l.notes) }]),
           ) as Layers;
+          const move808 = (notes: Note[]) => fitToScale(changeKey(notes, s.root, root), root, scaleId);
+          const hs = harmonyScale(scaleId);
+          const progression = s.chords.progression.map((c) => ({
+            ...c,
+            keyRoot: root,
+            harmonyScaleId: c.borrowed ? c.harmonyScaleId : hs,
+          }));
           return {
             root,
             scaleId,
+            chords: { ...s.chords, progression, bass: changeKey(s.chords.bass, s.root, root), params: { ...s.chords.params, root, scaleId } },
+            lab808: { ...s.lab808, notes: move808(s.lab808.notes), params: { ...s.lab808.params, root, scaleId } },
             undoStack: [...s.undoStack, { layers: s.roulette.layers, lengthBeats: s.roulette.lengthBeats }].slice(-MAX_UNDO),
             redoStack: [],
             roulette: { ...s.roulette, layers, params: { ...s.roulette.params, root, scaleId } },
@@ -197,17 +280,41 @@ export const useStore = create<AppState>()(
         });
       },
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
+      setChords: (p) => set((s) => ({ chords: { ...s.chords, ...p } })),
+      setChordParams: (p) => set((s) => ({ chords: { ...s.chords, params: { ...s.chords.params, ...p } } })),
+      set808: (p) => set((s) => ({ lab808: { ...s.lab808, ...p } })),
+      set808Params: (p) => set((s) => ({ lab808: { ...s.lab808, params: { ...s.lab808.params, ...p } } })),
+      set808Sound: (p) => set((s) => ({ lab808: { ...s.lab808, sound: { ...s.lab808.sound, ...p } } })),
+      setMix: (p) => set((s) => ({ mix: { ...s.mix, ...p } })),
       shareMelody: (notes, from, lengthBeats) => set({ shared: { melody: cloneNotes(notes), from, lengthBeats } }),
       resetAll: () => set({ ...initialData() }),
     }),
     {
       name: `${APP_SLUG}-state-v1`,
-      version: 2,
+      version: 3,
       // v2: the melody starts on Grand Piano instead of Dark Bell.
       migrate: (persisted, version) => {
         const st = persisted as Partial<AppState>;
         if (version < 2 && st.roulette?.layers?.main?.voice === 'darkBell') st.roulette.layers.main.voice = 'grandPiano';
         return st as AppState;
+      },
+      // New state slices (chords, 808, mix) get their defaults when missing from older saves.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<AppState>;
+        return {
+          ...current,
+          ...p,
+          roulette: { ...current.roulette, ...(p.roulette ?? {}), params: { ...current.roulette.params, ...(p.roulette?.params ?? {}) } },
+          chords: { ...current.chords, ...(p.chords ?? {}), params: { ...current.chords.params, ...(p.chords?.params ?? {}) } },
+          lab808: {
+            ...current.lab808,
+            ...(p.lab808 ?? {}),
+            params: { ...current.lab808.params, ...(p.lab808?.params ?? {}) },
+            sound: { ...current.lab808.sound, ...(p.lab808?.sound ?? {}) },
+          },
+          mix: { ...current.mix, ...(p.mix ?? {}) },
+          settings: { ...current.settings, ...(p.settings ?? {}) },
+        };
       },
       // Undo stacks are session-only; everything else survives a reload.
       partialize: (s) => ({
@@ -219,6 +326,9 @@ export const useStore = create<AppState>()(
         scaleId: s.scaleId,
         timeSig: s.timeSig,
         roulette: s.roulette,
+        chords: s.chords,
+        lab808: s.lab808,
+        mix: s.mix,
         settings: s.settings,
         shared: s.shared,
       }),

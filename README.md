@@ -16,7 +16,7 @@ That's it. Use Chrome or Edge for the best sound.
 2. Click the small **install icon** at the right end of the address bar (a monitor with a down arrow). Or open the browser menu (⋮) and choose **Install WAVE ENTITY** / **Apps → Install this site as an app**.
 3. It now has its own icon on your desktop / Start menu / Dock and opens in its own window, like any other program. It also works offline.
 
-## What's in it right now (build step 1)
+## What's in it right now (build steps 1 and 2)
 
 - **Dashboard** with every tool one click away.
 - **Global transport**: play / stop, BPM (type it, arrow keys, or tap tempo), time signature, session key and scale, metronome, master volume and level meter.
@@ -29,9 +29,23 @@ That's it. Use Chrome or Edge for the best sound.
   - **Counter-melody** and **Answer variation** layers that complement the main melody, each with its own sound, volume and mute.
   - **Piano roll**: click to add, drag to move, drag the right edge to resize, double-click or right-click to delete, Shift-drag to select many, velocity lane, quantize, octave and semitone transpose, in-key step transpose, undo / redo.
   - **History** of every idea you generated, so you can always go back.
+  - **Fit melody to chords**: tick it and every melody you generate lands on the Chord Explorer's chord tones.
+- **Chord Explorer**
+  - Progressions by key, scale, mood (dark, emotional, suspenseful, aggressive, sad, hopeful, cinematic, mysterious), genre (trap, drill, boom bap, R&B, lo-fi, cinematic, pop, EDM), number of chords and complexity. Uses borrowed chords like bII and the harmonic-minor V for darker colour.
+  - Chord cards with name, Roman numeral and notes. Per chord: inversion, voicing (close, open, drop 2, spread), extension (triad, 7th, 9th, add9, 11th, 6th, sus2, sus4, power), or swap the chord. Smooth voice leading picks inversions for you.
+  - Held, stab or arpeggio playback on any instrument, with a piano-roll view and the current chord lit up while it plays.
+  - **Melody → Roulette** writes a melody that fits the chords. **Bassline** in five styles. **808 → 808 Lab** builds an 808 that follows the chord roots.
+  - Favorites, and MIDI export of chords, bassline, or chords + bass + melody as one multi-track file.
+- **808 Laboratory**
+  - Seven styles: deep clean, distorted trap, long sliding, short punchy, dark aggressive, Reese and sub-heavy. Each is a real synthesized 808 (sine body, harmonics, knock, detuned saws for Reese), not a sample.
+  - Generator: 1 to 8 bars, key and scale, density, slides and glides, rests and variation, octave, follow the chord roots. **Variation** reworks the current pattern.
+  - Step sequencer: click to add notes or change their pitch, drag to change length, slide toggles, velocity lane, and an inspector for the selected step.
+  - Sound: attack, decay, sustain, release, distortion, saturation, glide time, punch, sub character, tone, subtle pitch variation, Reese layer and volume, all live while it plays.
+  - MIDI export with slides written as overlapping notes, which triggers glide on a mono/legato sampler or Serum with portamento.
+- **Everything plays together.** The MEL / CHD / BASS / 808 buttons in the top bar choose which parts the transport plays.
 - **MIDI export**: each layer on its own, or all layers as one multi-track file. Type 1 Standard MIDI at 480 PPQ, with tempo, time signature and key signature. Timing, velocity, length and pitch are kept exactly.
 
-Coming next: Chord Explorer and 808 Lab (step 2), Sound Lab with WAV export and Melody Mutation (step 3), multi-track projects, full-song MIDI / WAV export and Serum settings export (step 4). Those sections are already in the menu and show what they'll do.
+Coming next: Sound Lab with WAV export and Melody Mutation (step 3), multi-track projects, full-song MIDI / WAV export and Serum settings export (step 4). Those sections are already in the menu and show what they'll do.
 
 ## Getting the MIDI into Studio One 7
 

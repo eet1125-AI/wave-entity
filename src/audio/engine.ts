@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 import type { Note } from '../music/types';
 import { type PlayableInstrument, type VoiceId, getVoice } from './voices';
+import { Bass808, type Sound808 } from './bass808';
 
 export interface PlaybackTrack {
   id: string;
@@ -8,6 +9,10 @@ export interface PlaybackTrack {
   voice: VoiceId;
   volumeDb: number;
   muted: boolean;
+  /** Loop length of this part; shorter parts repeat inside the longest one. */
+  lengthBeats?: number;
+  /** If set, the track plays on the 808 engine instead of a synth voice. */
+  sound808?: Sound808;
 }
 
 interface LiveVoice {
@@ -45,6 +50,7 @@ class AudioEngine {
   private click!: Tone.MembraneSynth;
   private clickId: number | null = null;
   private voices = new Map<string, LiveVoice>();
+  private basses = new Map<string, Bass808>();
   private parts: Tone.Part[] = [];
   private listeners = new Set<Listener>();
   private metronomeOn = false;
@@ -170,28 +176,65 @@ class AudioEngine {
     this.voices.delete(trackId);
   }
 
+  private getBass(trackId: string, sound: Sound808): Bass808 {
+    let b = this.basses.get(trackId);
+    if (!b) {
+      b = new Bass808(sound);
+      b.output.connect(this.master);
+      this.basses.set(trackId, b);
+    } else b.setSound(sound);
+    return b;
+  }
+
+  /** Update 808 sound settings live without rebuilding the pattern. */
+  update808Sound(trackId: string, sound: Sound808) {
+    this.basses.get(trackId)?.setSound(sound);
+  }
+
   /** Replace what the transport plays. Safe to call while playing (live edits). */
-  setTracks(tracks: PlaybackTrack[], loopBeats: number) {
+  setTracks(tracks: PlaybackTrack[], loopBeats?: number) {
     this.init();
     const t = Tone.getTransport();
     this.parts.forEach((p) => p.dispose());
     this.parts = [];
-    this.loopBeats = Math.max(1, loopBeats);
+    const active = tracks.filter((tr) => tr.notes.length);
+    const longest = Math.max(1, ...active.map((tr) => tr.lengthBeats ?? loopBeats ?? 16));
+    this.loopBeats = Math.max(1, loopBeats ?? longest);
     t.loop = true;
     t.loopStart = 0;
     t.loopEnd = `${Math.round(this.loopBeats * t.PPQ)}i`;
     for (const track of tracks) {
-      const live = this.getLiveVoice(track.id, track.voice);
-      live.channel.mute = track.muted;
-      live.channel.volume.rampTo(getVoice(track.voice).volume + track.volumeDb, 0.05);
-      const events = track.notes
-        .filter((n) => n.start < this.loopBeats)
-        .map((n) => ({ time: `${Math.round(n.start * t.PPQ)}i`, note: n }));
-      const part = new Tone.Part<{ time: string; note: Note }>((time, ev) => {
-        const freq = Tone.Frequency(ev.note.pitch, 'midi').toFrequency();
-        const durTicks = Math.max(1, Math.round(ev.note.duration * t.PPQ));
-        trigger(live.synth, freq, `${durTicks}i`, time, ev.note.velocity);
-      }, events);
+      const len = Math.min(track.lengthBeats ?? this.loopBeats, this.loopBeats);
+      const notes = [...track.notes].filter((n) => n.start < len).sort((a, b) => a.start - b.start);
+      let part: Tone.Part<{ time: string; note: Note; hold: boolean }>;
+      const events = notes.map((n, i) => {
+        const next = notes[i + 1];
+        const hold = !!next?.slide && n.start + n.duration >= next.start - 1e-3;
+        return { time: `${Math.round(n.start * t.PPQ)}i`, note: n, hold };
+      });
+      if (track.sound808) {
+        const bass = this.getBass(track.id, track.sound808);
+        bass.output.mute = track.muted;
+        bass.output.volume.rampTo(track.sound808.volume + track.volumeDb, 0.05);
+        part = new Tone.Part((time, ev) => {
+          const durTicks = Math.max(1, Math.round(ev.note.duration * t.PPQ));
+          const durSec = Tone.Time(`${durTicks}i`).toSeconds();
+          bass.play(time, ev.note.pitch, durSec, ev.note.velocity, !!ev.note.slide, ev.hold);
+        }, events);
+      } else {
+        const live = this.getLiveVoice(track.id, track.voice);
+        live.channel.mute = track.muted;
+        live.channel.volume.rampTo(getVoice(track.voice).volume + track.volumeDb, 0.05);
+        part = new Tone.Part((time, ev) => {
+          const freq = Tone.Frequency(ev.note.pitch, 'midi').toFrequency();
+          const durTicks = Math.max(1, Math.round(ev.note.duration * t.PPQ));
+          trigger(live.synth, freq, `${durTicks}i`, time, ev.note.velocity);
+        }, events);
+      }
+      if (len < this.loopBeats - 1e-6) {
+        part.loop = true;
+        part.loopEnd = `${Math.round(len * t.PPQ)}i`;
+      }
       part.start(0);
       this.parts.push(part);
     }
@@ -211,6 +254,7 @@ class AudioEngine {
     t.stop();
     t.position = 0;
     this.voices.forEach((v) => v.synth.releaseAll());
+    this.basses.forEach((b) => b.stop());
     this.playing = false;
     this.emit();
   }
@@ -231,6 +275,12 @@ class AudioEngine {
     if (!this.initialised) return -Infinity;
     const v = this.meter.getValue();
     return typeof v === 'number' ? v : Math.max(...v);
+  }
+
+  async preview808(trackId: string, sound: Sound808, pitch: number, durationSec = 0.6) {
+    await this.start();
+    const b = this.getBass(trackId, sound);
+    b.play(Tone.now() + 0.01, pitch, durationSec, 0.9, false, false);
   }
 
   async previewNote(trackId: string, voice: VoiceId, pitch: number, durationSec = 0.35, velocity = 0.85) {
