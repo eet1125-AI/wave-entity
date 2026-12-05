@@ -82,8 +82,9 @@ svg { width: 18px; height: 18px; flex: none; }
 .t-field input { width: 52px; }
 .t-field select option { background: var(--panel); }
 .t-icon { color: var(--muted); display: grid; }
+@media (min-width: 1280px) { .transport { flex-wrap: nowrap; } .t-icon { display: none; } }
 .master-vol { width: 76px; }
-.meter { width: 56px; height: 8px; background: #08090c; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.meter { width: 44px; height: 8px; background: #08090c; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .meter-fill { height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, var(--good), #e5e04a 75%, var(--danger)); transition: transform 0.05s linear; }
 
 /* ---------- Buttons ---------- */
@@ -261,7 +262,7 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 
 /* ---------- Mix buttons ---------- */
 .t-group.mix { gap: 4px; }
-.mix-btn { font-family: var(--mono); font-size: 11px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line-2); background: #08090c; color: var(--dim); cursor: pointer; letter-spacing: 0.05em; }
+.mix-btn { font-family: var(--mono); font-size: 10.5px; padding: 6px 6px; border-radius: 6px; border: 1px solid var(--line-2); background: #08090c; color: var(--dim); cursor: pointer; letter-spacing: 0.05em; }
 .mix-btn.has { color: var(--muted); }
 .mix-btn.on.has { color: #041014; background: var(--good); border-color: var(--good); }
 .mix-btn.on:not(.has) { border-color: #2d4a3d; color: #4f7a66; }
