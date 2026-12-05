@@ -1,0 +1,233 @@
+import * as Tone from 'tone';
+import type { Note } from '../music/types';
+import { type VoiceId, getVoice } from './voices';
+
+export interface PlaybackTrack {
+  id: string;
+  notes: Note[];
+  voice: VoiceId;
+  volumeDb: number;
+  muted: boolean;
+}
+
+interface LiveVoice {
+  voice: VoiceId;
+  synth: Tone.PolySynth;
+  chain: Tone.ToneAudioNode[];
+  channel: Tone.Channel;
+  reverbSend: Tone.Gain;
+  delaySend: Tone.Gain;
+}
+
+type Listener = () => void;
+
+/**
+ * The shared audio engine. Every tool plays through this one transport, so
+ * tempo, metronome, loop length and master volume are global.
+ */
+class AudioEngine {
+  private initialised = false;
+  private master!: Tone.Volume;
+  private limiter!: Tone.Limiter;
+  private reverb!: Tone.Reverb;
+  private delay!: Tone.FeedbackDelay;
+  private meter!: Tone.Meter;
+  private click!: Tone.MembraneSynth;
+  private clickId: number | null = null;
+  private voices = new Map<string, LiveVoice>();
+  private parts: Tone.Part[] = [];
+  private listeners = new Set<Listener>();
+  private metronomeOn = false;
+  private loopBeats = 16;
+  private masterDb = -6;
+  private bpm = 140;
+  private ts: [number, number] = [4, 4];
+  playing = false;
+
+  private init() {
+    if (this.initialised) return;
+    this.initialised = true;
+    this.master = new Tone.Volume(this.masterDb);
+    this.limiter = new Tone.Limiter(-1);
+    this.meter = new Tone.Meter({ smoothing: 0.85, normalRange: false });
+    this.master.chain(this.limiter, Tone.getDestination());
+    this.limiter.connect(this.meter);
+    this.reverb = new Tone.Reverb({ decay: 3.2, preDelay: 0.02, wet: 1 });
+    this.delay = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.32, wet: 1 });
+    const delayFilter = new Tone.Filter(2500, 'lowpass');
+    this.reverb.connect(this.master);
+    this.delay.chain(delayFilter, this.master);
+    this.click = new Tone.MembraneSynth({
+      pitchDecay: 0.008,
+      octaves: 2,
+      envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.02 },
+    }).connect(this.master);
+    this.click.volume.value = -10;
+    const t = Tone.getTransport();
+    t.bpm.value = this.bpm;
+    t.timeSignature = this.ts[0] * (4 / this.ts[1]);
+  }
+
+  /** Browsers only allow audio after a user gesture; call this from click handlers. */
+  async start() {
+    this.init();
+    if (Tone.getContext().state !== 'running') await Tone.start();
+  }
+
+  subscribe(fn: Listener) {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
+  }
+
+  private emit() {
+    this.listeners.forEach((l) => l());
+  }
+
+  setBpm(bpm: number) {
+    this.bpm = bpm;
+    if (this.initialised) Tone.getTransport().bpm.rampTo(bpm, 0.05);
+  }
+
+  setMasterVolume(db: number) {
+    this.masterDb = db;
+    if (this.initialised) this.master.volume.rampTo(db <= -60 ? -Infinity : db, 0.05);
+  }
+
+  setTimeSignature(ts: [number, number]) {
+    this.ts = ts;
+    if (this.initialised) Tone.getTransport().timeSignature = ts[0] * (4 / ts[1]);
+    this.rescheduleClick();
+  }
+
+  setMetronome(on: boolean) {
+    this.metronomeOn = on;
+    this.rescheduleClick();
+  }
+
+  private rescheduleClick() {
+    if (!this.initialised) return;
+    const t = Tone.getTransport();
+    if (this.clickId !== null) {
+      t.clear(this.clickId);
+      this.clickId = null;
+    }
+    if (!this.metronomeOn) return;
+    const ticksPerClick = Math.round(t.PPQ * (4 / this.ts[1]));
+    const ticksPerBar = ticksPerClick * this.ts[0];
+    this.clickId = t.scheduleRepeat(
+      (time) => {
+        const ticks = t.getTicksAtTime(time);
+        const downbeat = Math.round(ticks) % ticksPerBar < ticksPerClick / 2;
+        this.click.triggerAttackRelease(downbeat ? 'C6' : 'G5', 0.03, time, downbeat ? 1 : 0.6);
+      },
+      `${ticksPerClick}i`,
+      0,
+    );
+  }
+
+  private getLiveVoice(trackId: string, voiceId: VoiceId): LiveVoice {
+    const existing = this.voices.get(trackId);
+    if (existing && existing.voice === voiceId) return existing;
+    if (existing) this.disposeVoice(trackId);
+    const def = getVoice(voiceId);
+    const { synth, chain } = def.build();
+    synth.maxPolyphony = 24;
+    const channel = new Tone.Channel({ volume: def.volume });
+    synth.chain(...chain, channel);
+    channel.connect(this.master);
+    const reverbSend = new Tone.Gain(Tone.dbToGain(def.reverbSend));
+    const delaySend = new Tone.Gain(Tone.dbToGain(def.delaySend));
+    channel.connect(reverbSend);
+    channel.connect(delaySend);
+    reverbSend.connect(this.reverb);
+    delaySend.connect(this.delay);
+    const live: LiveVoice = { voice: voiceId, synth, chain, channel, reverbSend, delaySend };
+    this.voices.set(trackId, live);
+    return live;
+  }
+
+  private disposeVoice(trackId: string) {
+    const v = this.voices.get(trackId);
+    if (!v) return;
+    v.synth.releaseAll();
+    v.synth.dispose();
+    v.chain.forEach((n) => n.dispose());
+    v.channel.dispose();
+    v.reverbSend.dispose();
+    v.delaySend.dispose();
+    this.voices.delete(trackId);
+  }
+
+  /** Replace what the transport plays. Safe to call while playing (live edits). */
+  setTracks(tracks: PlaybackTrack[], loopBeats: number) {
+    this.init();
+    const t = Tone.getTransport();
+    this.parts.forEach((p) => p.dispose());
+    this.parts = [];
+    this.loopBeats = Math.max(1, loopBeats);
+    t.loop = true;
+    t.loopStart = 0;
+    t.loopEnd = `${Math.round(this.loopBeats * t.PPQ)}i`;
+    for (const track of tracks) {
+      const live = this.getLiveVoice(track.id, track.voice);
+      live.channel.mute = track.muted;
+      live.channel.volume.rampTo(getVoice(track.voice).volume + track.volumeDb, 0.05);
+      const events = track.notes
+        .filter((n) => n.start < this.loopBeats)
+        .map((n) => ({ time: `${Math.round(n.start * t.PPQ)}i`, note: n }));
+      const part = new Tone.Part<{ time: string; note: Note }>((time, ev) => {
+        const freq = Tone.Frequency(ev.note.pitch, 'midi').toFrequency();
+        const durTicks = Math.max(1, Math.round(ev.note.duration * t.PPQ));
+        live.synth.triggerAttackRelease(freq, `${durTicks}i`, time, ev.note.velocity);
+      }, events);
+      part.start(0);
+      this.parts.push(part);
+    }
+  }
+
+  async play() {
+    await this.start();
+    const t = Tone.getTransport();
+    if (t.state !== 'started') t.start('+0.05');
+    this.playing = true;
+    this.emit();
+  }
+
+  stop() {
+    if (!this.initialised) return;
+    const t = Tone.getTransport();
+    t.stop();
+    t.position = 0;
+    this.voices.forEach((v) => v.synth.releaseAll());
+    this.playing = false;
+    this.emit();
+  }
+
+  /** Current playhead position in beats (wraps with the loop). */
+  positionBeats(): number {
+    if (!this.initialised) return 0;
+    const t = Tone.getTransport();
+    return t.ticks / t.PPQ;
+  }
+
+  getLoopBeats() {
+    return this.loopBeats;
+  }
+
+  /** Output level in dB, for the transport meter. */
+  level(): number {
+    if (!this.initialised) return -Infinity;
+    const v = this.meter.getValue();
+    return typeof v === 'number' ? v : Math.max(...v);
+  }
+
+  async previewNote(trackId: string, voice: VoiceId, pitch: number, durationSec = 0.35, velocity = 0.85) {
+    await this.start();
+    const live = this.getLiveVoice(trackId, voice);
+    live.synth.triggerAttackRelease(Tone.Frequency(pitch, 'midi').toFrequency(), durationSec, Tone.now() + 0.01, velocity);
+  }
+}
+
+export const engine = new AudioEngine();

@@ -1,0 +1,150 @@
+import { useEffect, useRef, useState } from 'react';
+import { useStore } from '../state/store';
+import { engine } from '../audio/engine';
+import { Icon } from './Icons';
+import { NOTE_NAMES, SCALES, TIME_SIGNATURES } from '../music/theory';
+
+function usePlaying() {
+  const [playing, setPlaying] = useState(engine.playing);
+  useEffect(() => engine.subscribe(() => setPlaying(engine.playing)), []);
+  return playing;
+}
+
+export function TransportBar() {
+  const { bpm, masterDb, metronome, root, scaleId, timeSig, setBpm, setMasterDb, setMetronome, setKey, setTimeSig } = useStore();
+  const playing = usePlaying();
+  const meterRef = useRef<HTMLDivElement>(null);
+  const posRef = useRef<HTMLSpanElement>(null);
+  const [bpmText, setBpmText] = useState(String(bpm));
+  const tapTimes = useRef<number[]>([]);
+
+  useEffect(() => setBpmText(String(bpm)), [bpm]);
+
+  // Level meter + position readout.
+  useEffect(() => {
+    let raf = 0;
+    const bpb = timeSig[0] * (4 / timeSig[1]);
+    const beatLen = 4 / timeSig[1];
+    const loop = () => {
+      const db = engine.level();
+      const pct = Number.isFinite(db) ? Math.max(0, Math.min(1, (db + 48) / 48)) : 0;
+      if (meterRef.current) meterRef.current.style.transform = `scaleX(${pct})`;
+      if (posRef.current) {
+        const b = engine.playing ? engine.positionBeats() : 0;
+        const bar = Math.floor(b / bpb) + 1;
+        const beat = Math.floor((b % bpb) / beatLen) + 1;
+        const six = Math.floor(((b % beatLen) / beatLen) * 4) + 1;
+        posRef.current.textContent = `${bar}.${beat}.${six}`;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [timeSig]);
+
+  const toggle = async () => {
+    if (engine.playing) engine.stop();
+    else await engine.play();
+  };
+
+  const tap = () => {
+    const now = performance.now();
+    tapTimes.current = [...tapTimes.current.filter((t) => now - t < 2500), now].slice(-6);
+    const t = tapTimes.current;
+    if (t.length >= 3) {
+      const avg = (t[t.length - 1] - t[0]) / (t.length - 1);
+      setBpm(60000 / avg);
+    }
+  };
+
+  return (
+    <header className="transport">
+      <div className="t-group">
+        <button className={`t-btn play ${playing ? 'on' : ''}`} onClick={toggle} title="Play / Stop (Space)" aria-label={playing ? 'Stop' : 'Play'}>
+          {playing ? <Icon.stop /> : <Icon.play />}
+        </button>
+        <button className="t-btn" onClick={() => engine.stop()} title="Stop and return to start" aria-label="Stop">
+          <Icon.stop />
+        </button>
+        <span className="t-pos" ref={posRef}>
+          1.1.1
+        </span>
+      </div>
+
+      <div className="t-group">
+        <label className="t-field">
+          <span>BPM</span>
+          <input
+            type="number"
+            min={40}
+            max={240}
+            value={bpmText}
+            onChange={(e) => setBpmText(e.target.value)}
+            onBlur={() => setBpm(Number(bpmText) || bpm)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+              if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                setBpm(bpm + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1));
+              }
+            }}
+          />
+        </label>
+        <button className="btn ghost sm" onClick={tap} title="Tap tempo">
+          TAP
+        </button>
+        <label className="t-field">
+          <span>SIG</span>
+          <select value={timeSig.join('/')} onChange={(e) => setTimeSig(e.target.value.split('/').map(Number) as [number, number])}>
+            {TIME_SIGNATURES.map((ts) => (
+              <option key={ts.join('/')} value={ts.join('/')}>
+                {ts.join('/')}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="t-field key">
+          <span>KEY</span>
+          <select value={root} onChange={(e) => setKey(Number(e.target.value), scaleId)}>
+            {NOTE_NAMES.map((n, i) => (
+              <option key={n} value={i}>
+                {n}
+              </option>
+            ))}
+          </select>
+          <select value={scaleId} onChange={(e) => setKey(root, e.target.value)}>
+            {SCALES.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className={`t-btn sm ${metronome ? 'on' : ''}`} onClick={() => setMetronome(!metronome)} title="Metronome" aria-pressed={metronome}>
+          <Icon.metro />
+        </button>
+      </div>
+
+      <div className="t-group master">
+        <span className="t-icon">
+          <Icon.volume />
+        </span>
+        <input
+          className="master-vol"
+          type="range"
+          min={-60}
+          max={0}
+          step={0.5}
+          value={masterDb}
+          style={{ ['--pct' as string]: `${((masterDb + 60) / 60) * 100}%` }}
+          onChange={(e) => setMasterDb(Number(e.target.value))}
+          title={`Master ${masterDb <= -60 ? '-∞' : masterDb.toFixed(1)} dB`}
+          aria-label="Master volume"
+        />
+        <div className="meter">
+          <div className="meter-fill" ref={meterRef} />
+        </div>
+      </div>
+    </header>
+  );
+}
