@@ -891,18 +891,18 @@ html[data-theme='phosphor'] {
 /* ---------- STREET: Eric's own — rusted white metal + frosted glass over his graffiti-alley photo ---------- */
 html[data-theme='street'] {
   color-scheme: light;
-  --bg: #6f6a62; --bg-2: #d9d6cf; --panel: rgba(242, 241, 237, 0.5); --panel-2: #efede8;
+  --bg: #6f6a62; --bg-2: #d9d6cf; --panel: rgba(242, 241, 237, 0.36); --panel-2: #efede8;
   --line: rgba(40, 36, 30, 0.16); --line-2: rgba(40, 36, 30, 0.26);
   --text: #161c2a; --muted: #3f4656; --dim: #6a6f7a;
   --accent: #1f2b44; --accent-2: #8a4b2a; --accent-3: #b0306e;
   --glow-c: 0 0 0 transparent; --glow-m: 0 0 0 transparent;
   --a-rgb: 31, 43, 68; --m-rgb: 176, 48, 110; --p-rgb: 138, 75, 42;
   --deep-rgb: 236, 234, 229; --surf-rgb: 246, 245, 241; --surf2-rgb: 226, 223, 216; --l-rgb: 60, 54, 46;
-  --field: rgba(248, 247, 244, 0.85); --well: rgba(232, 231, 227, 0.86); --well-head: rgba(222, 220, 214, 0.92); --sub: rgba(240, 239, 235, 0.6);
-  --row-key: rgba(248, 247, 244, 0.9); --row-root: rgba(205, 212, 226, 0.9); --row-root-2: rgba(232, 208, 214, 0.9);
+  --field: rgba(248, 247, 244, 0.85); --well: rgba(232, 231, 227, 0.78); --well-head: rgba(222, 220, 214, 0.92); --sub: rgba(240, 239, 235, 0.6);
+  --row-key: rgba(248, 247, 244, 0.82); --row-root: rgba(205, 212, 226, 0.9); --row-root-2: rgba(232, 208, 214, 0.9);
   --vline: rgba(60, 54, 46, 0.12); --vline-beat: rgba(60, 54, 46, 0.3); --hline: rgba(60, 54, 46, 0.1);
   --key-black: #23262d; --track: rgba(60, 54, 46, 0.25);
-  --card-1: rgba(246, 245, 241, 0.75); --card-2: rgba(226, 223, 216, 0.75); --grid-bg: rgba(232, 231, 227, 0.86); --head-bg: rgba(222, 220, 214, 0.95); --mix-bg: rgba(246, 245, 241, 0.7);
+  --card-1: rgba(246, 245, 241, 0.75); --card-2: rgba(226, 223, 216, 0.75); --grid-bg: rgba(232, 231, 227, 0.78); --head-bg: rgba(222, 220, 214, 0.95); --mix-bg: rgba(246, 245, 241, 0.7);
   --on-accent: #f3f1ec; --on-pad: #161c2a; --hdr: #2a3142; --playhead: #b0306e;
   --side-1: #e6e3dc; --side-2: #d8d4cb;
   --bg-grad: transparent; --grid-line: transparent; --sh: 20, 18, 14;
@@ -948,7 +948,7 @@ html[data-theme='street'] {
 :where(html[data-theme='street']) .t-field span { color: #a8a397; }
 /* Frosted glass panels: light blur so the photo (and Eric) show through */
 :where(html[data-theme='street']) .panel, :where(html[data-theme='street']) .module-bar, :where(html[data-theme='street']) .version-strip, :where(html[data-theme='street']) .instrument-picker, :where(html[data-theme='street']) .hero, :where(html[data-theme='street']) .tool-card, :where(html[data-theme='street']) .session-strip > div {
-  background: linear-gradient(180deg, rgba(250, 249, 246, 0.5), rgba(232, 230, 225, 0.4)); border: 1px solid rgba(255, 255, 255, 0.65); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 20px rgba(0, 0, 0, 0.25); backdrop-filter: blur(3px) saturate(1.05); -webkit-backdrop-filter: blur(3px) saturate(1.05); }
+  background: linear-gradient(180deg, rgba(250, 249, 246, 0.36), rgba(232, 230, 225, 0.26)); border: 1px solid rgba(255, 255, 255, 0.65); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 20px rgba(0, 0, 0, 0.25); backdrop-filter: blur(4px) saturate(1.1); -webkit-backdrop-filter: blur(4px) saturate(1.1); }
 :where(html[data-theme='street']) .panel::after { background: none; }
 /* Rusted white metal for the control columns (like the mockup's Generator panel) */
 :where(html[data-theme='street']) .controls-panel { background: linear-gradient(rgba(246, 245, 241, 0.72), rgba(238, 236, 231, 0.72)), url('./assets/street-metal.webp') center / cover; border: 14px solid transparent; border-image: url('./assets/street-frame.webp') 26 / 12px stretch; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); backdrop-filter: none; padding: 6px 8px; }
@@ -962,7 +962,7 @@ html[data-theme='street'] {
 :where(html[data-theme='street']) input[type='range'] { height: 6px; background: var(--rust); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5); }
 :where(html[data-theme='street']) input[type='range']::-webkit-slider-thumb { background: radial-gradient(circle at 40% 35%, #fff, #c9c4ba 60%, #8b8478); border: 1px solid #5f594f; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
 :where(html[data-theme='street']) .ctl select, :where(html[data-theme='street']) .inline select, :where(html[data-theme='street']) .layer-tab select, :where(html[data-theme='street']) .text-in, :where(html[data-theme='street']) .song-sec select { background: linear-gradient(180deg, #fbfaf7, #e4e0d8); border-color: #8f887c; }
-:where(html[data-theme='street']) .layer-tab { background: rgba(244, 243, 239, 0.55); backdrop-filter: blur(3px); }
+:where(html[data-theme='street']) .layer-tab { background: rgba(244, 243, 239, 0.45); backdrop-filter: blur(3px); }
 :where(html[data-theme='street']) .pr-note { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 1px 3px rgba(0, 0, 0, 0.35); }
 :where(html[data-theme='street']) .pad { background: linear-gradient(160deg, rgba(250, 249, 246, 0.8), color-mix(in srgb, var(--pc) 22%, rgba(225, 222, 215, 0.8))); border: 1px solid #8f887c; box-shadow: inset 0 1px 0 #fff, inset 0 -3px 0 color-mix(in srgb, var(--pc) 55%, transparent), 0 3px 8px rgba(0, 0, 0, 0.3); }
 :where(html[data-theme='street']) .pad.lit, :where(html[data-theme='street']) .pad:active { background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 55%, #fff), color-mix(in srgb, var(--pc) 75%, #222)); box-shadow: 0 0 22px var(--pc); }
