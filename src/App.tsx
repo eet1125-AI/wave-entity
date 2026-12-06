@@ -16,6 +16,7 @@ import { Lab808 } from './pages/Lab808';
 import { SoundLab } from './pages/SoundLab';
 import { Mutation } from './pages/Mutation';
 import { APP_NAME } from './config';
+import { applyTheme } from './themes';
 
 /** Keeps the shared audio engine in step with global state. */
 function useEngineSync() {
@@ -92,6 +93,8 @@ export default function App() {
     document.title = APP_NAME;
   }, []);
   useEffect(() => startAutosave(), []);
+  const theme = useStore((s) => s.settings.theme);
+  useEffect(() => applyTheme(theme), [theme]);
 
   let page;
   switch (section) {

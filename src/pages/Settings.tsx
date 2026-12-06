@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useStore } from '../state/store';
 import { Panel, Slider } from '../components/controls';
 import { APP_NAME } from '../config';
+import { ThemeGrid } from '../components/ThemePicker';
 
 export function Settings() {
   const { settings, setSettings, resetAll } = useStore();
@@ -14,6 +15,10 @@ export function Settings() {
           <p className="sub">Saved automatically in this browser.</p>
         </div>
       </div>
+      <Panel title="Skin">
+        <p className="fine">Change the look of the whole app. Your music and sounds stay the same. You can also switch from the palette button in the top bar.</p>
+        <ThemeGrid />
+      </Panel>
       <div className="settings-grid">
         <Panel title="Editing">
           <label className="check">

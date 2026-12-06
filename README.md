@@ -86,6 +86,10 @@ Coming next: multi-track projects, full-song MIDI / WAV export and Serum setting
 - **Mixer**: volume, mute, solo and instrument for Melody, Counter, Answer, Chords, Bass and 808.
 - **Song arrangement**: sections (Intro, Hook, Verse…) that repeat your loop with the parts you switch on. Play the whole song, export it as one multi-track MIDI file, or as WAV (mix and/or stems).
 
+### Skins
+- The **palette button** in the top bar (or **Settings → Skin**) changes the look of the whole app. Your music isn't touched, and the choice is remembered.
+- **Neon** (default): deep indigo with cyan and magenta glow. **Frost**: light silver glass with a slate sidebar and pastel pads. **Hardware**: a navy metal box with glowing amber pads, an amber LCD display and rubber step buttons. **Ember**: dark with copper and orange glow and cyan touches. **Phosphor**: an old green-screen monitor with scanlines.
+
 ### Serum 2
 - **Sound Lab → Serum 2 → Download Serum 2 preset** writes a `.SerumPreset` with the oscillator levels, octave, unison, sub, noise, envelopes, filter, mono and distortion of your sound. Pick the wavetable shape in Serum. The file format is unofficial (community reverse-engineered), so if Serum ever refuses a file, use live control.
 - **Live control over MIDI** (Chrome/Edge): send the sound's settings as MIDI CCs to Serum through a loopMIDI port. Use the Learn buttons with Serum's MIDI Learn once, then "Send this sound to Serum" or tick "Follow knob changes live".

@@ -7,6 +7,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b0c10" />
     <title>Generative Music Studio</title>
+    <script>
+      // Put the saved skin on before the app loads, so it doesn't flash the default look.
+      try {
+        var t = JSON.parse(localStorage.getItem('wave-entity-state-v1') || '{}').state.settings.theme;
+        if (t) document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

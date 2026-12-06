@@ -15,6 +15,7 @@ import type { VoiceId } from '../audio/voices';
 import { defaultSong, type SongSection } from '../music/song';
 import { DRUM_IDS, emptyPattern, presetPattern, type DrumId, type DrumKitId, type DrumPattern } from '../music/drums';
 import { APP_SLUG } from '../config';
+import type { ThemeId } from '../themes';
 
 export type SectionId = 'home' | 'roulette' | 'soundlab' | 'mutation' | 'lab808' | 'drums' | 'chords' | 'projects' | 'settings';
 
@@ -143,6 +144,8 @@ export interface SettingsState {
   previewOnEdit: boolean;
   midiFilePrefix: string;
   showNoteNames: boolean;
+  /** Look of the app (see src/themes.ts). */
+  theme: ThemeId;
 }
 
 /** Everything Undo can put back: the music in every tool (not volumes, settings or knob positions). */
@@ -329,7 +332,7 @@ const initialData = () => ({
     history: [] as { notes: Note[]; lengthBeats: number; steps: string[] }[],
   },
   audioExport: { sampleRate: 48000, bitDepth: 24 as BitDepth, repeats: 1, tail: true, normalize: true },
-  settings: { defaultVelocity: 0.8, previewOnEdit: true, midiFilePrefix: APP_SLUG, showNoteNames: true },
+  settings: { defaultVelocity: 0.8, previewOnEdit: true, midiFilePrefix: APP_SLUG, showNoteNames: true, theme: 'neon' as ThemeId },
   shared: { melody: null, from: null, lengthBeats: 16 },
   undoStack: [] as Snapshot[],
   redoStack: [] as Snapshot[],
