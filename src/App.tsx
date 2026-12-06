@@ -7,6 +7,8 @@ import { TransportBar } from './components/TransportBar';
 import { Home } from './pages/Home';
 import { MelodyRoulette } from './pages/MelodyRoulette';
 import { ComingSoon } from './pages/ComingSoon';
+import { Projects } from './pages/Projects';
+import { saveNow, startAutosave } from './state/autosave';
 import { Settings } from './pages/Settings';
 import { ChordExplorer } from './pages/ChordExplorer';
 import { Lab808 } from './pages/Lab808';
@@ -30,7 +32,7 @@ function useEngineSync() {
   // Every part of the session plays together on the shared transport; the mix toggles mute parts.
   // Rebuild playback only when the notes / instruments / mix change (not on 808 knob tweaks).
   useEffect(() => {
-    const keyOf = (s: AppState) => [s.roulette.layers, s.roulette.lengthBeats, s.chords.progression, s.chords.rhythm, s.chords.bass, s.chords.voice, s.chords.bassVoice, s.chords.volumeDb, s.chords.bassVolumeDb, s.lab808.notes, s.lab808.lengthBeats, s.mix, s.solo, s.mutation.listen, s.mutation.withSession, s.mutation.original, s.mutation.mutated, s.mutation.voice, s.soundLab.userPatches];
+    const keyOf = (s: AppState) => [s.roulette.layers, s.roulette.lengthBeats, s.chords.progression, s.chords.rhythm, s.chords.bass, s.chords.voice, s.chords.bassVoice, s.chords.volumeDb, s.chords.bassVolumeDb, s.lab808.notes, s.lab808.lengthBeats, s.mix, s.solo, s.song, s.songMode, s.mutation.listen, s.mutation.withSession, s.mutation.original, s.mutation.mutated, s.mutation.voice, s.soundLab.userPatches];
     const apply = (s: AppState) => {
       const parts = sessionParts(s);
       engine.setTracks(parts.map((p) => p.track), sessionLoopBeats(parts, s.roulette.lengthBeats));
@@ -53,9 +55,16 @@ function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      const typing = el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
-      if (typing) return;
+      const typing0 = el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
       const mod = e.ctrlKey || e.metaKey;
+      if (typing0 && !(mod && e.key.toLowerCase() === 's')) return;
+      if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        const st = useStore.getState();
+        if (st.project) saveNow();
+        else st.setSection('projects');
+        return;
+      }
       if (e.code === 'Space') {
         e.preventDefault();
         if (engine.playing) engine.stop();
@@ -81,6 +90,7 @@ export default function App() {
   useEffect(() => {
     document.title = APP_NAME;
   }, []);
+  useEffect(() => startAutosave(), []);
 
   let page;
   switch (section) {
@@ -104,6 +114,9 @@ export default function App() {
       break;
     case 'mutation':
       page = <Mutation />;
+      break;
+    case 'projects':
+      page = <Projects />;
       break;
     default:
       page = <ComingSoon id={section} />;

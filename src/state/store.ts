@@ -12,6 +12,7 @@ import { FACTORY_PATCHES, type SynthPatch } from '../audio/patch';
 import { setCustomPatches } from '../audio/voices';
 import type { BitDepth } from '../audio/wav';
 import type { VoiceId } from '../audio/voices';
+import { defaultSong, type SongSection } from '../music/song';
 import { APP_SLUG } from '../config';
 
 export type SectionId = 'home' | 'roulette' | 'soundlab' | 'mutation' | 'lab808' | 'chords' | 'projects' | 'settings';
@@ -113,6 +114,8 @@ export interface AudioExportSettings {
 
 /** Which parts the global transport plays together. */
 export type MixKey = keyof MixState;
+/** Solo works on module groups and on the individual melody layers. */
+export type SoloKey = MixKey | 'counter' | 'answer';
 
 export interface MixState {
   melody: boolean;
@@ -146,7 +149,13 @@ export interface AppState {
   lab808: Lab808State;
   mix: MixState;
   /** Soloed parts (session only). When any are soloed, only those play. */
-  solo: MixKey[];
+  solo: SoloKey[];
+  /** Song arrangement (sections of the loop). */
+  song: SongSection[];
+  /** When on, the transport plays and exports the whole arrangement instead of the loop. */
+  songMode: boolean;
+  /** The project open right now (autosaved), or null for an unsaved session. */
+  project: { id: string; name: string } | null;
   soundLab: SoundLabState;
   mutation: MutationState;
   audioExport: AudioExportSettings;
@@ -179,7 +188,14 @@ export interface AppState {
   set808Params: (p: Partial<Pattern808Params>) => void;
   set808Sound: (p: Partial<Sound808>) => void;
   setMix: (p: Partial<MixState>) => void;
-  toggleSolo: (k: MixKey) => void;
+  toggleSolo: (k: SoloKey) => void;
+  setSong: (song: SongSection[]) => void;
+  setSongMode: (on: boolean) => void;
+  setProject: (p: { id: string; name: string } | null) => void;
+  /** Replace the session with a saved project's data. */
+  loadProjectData: (data: Partial<ProjectData>) => void;
+  /** Empty session (keeps settings, sounds and favorites). */
+  newSession: () => void;
   clearSolo: () => void;
   /** Empty every Melody Roulette layer (undoable with Ctrl+Z). */
   clearMelody: () => void;
@@ -212,7 +228,7 @@ const initialData = () => ({
     lengthBeats: DEFAULT_MELODY_PARAMS.bars * 4,
     grid: 0.25,
     history: [] as HistoryEntry[],
-    followChords: false,
+    followChords: true,
   },
   chords: {
     params: { ...DEFAULT_CHORD_PARAMS },
@@ -234,7 +250,10 @@ const initialData = () => ({
     followChords: false,
   },
   mix: { melody: true, chords: true, bass: true, b808: true },
-  solo: [] as MixKey[],
+  solo: [] as SoloKey[],
+  song: defaultSong(),
+  songMode: false,
+  project: null as { id: string; name: string } | null,
   soundLab: {
     patch: { ...FACTORY_PATCHES[0] },
     userPatches: [] as SynthPatch[],
@@ -361,6 +380,49 @@ export const useStore = create<AppState>()(
       setMix: (p) => set((s) => ({ mix: { ...s.mix, ...p } })),
       toggleSolo: (k) => set((s) => ({ solo: s.solo.includes(k) ? s.solo.filter((x) => x !== k) : [...s.solo, k] })),
       clearSolo: () => set({ solo: [] }),
+      setSong: (song) => set({ song }),
+      setSongMode: (songMode) => set({ songMode }),
+      setProject: (project) => set({ project }),
+      loadProjectData: (data) =>
+        set((s) => {
+          const fresh = initialData();
+          const patches = data.patches ?? [];
+          const known = new Set(s.soundLab.userPatches.map((p) => p.id));
+          return {
+            bpm: data.bpm ?? fresh.bpm,
+            root: data.root ?? fresh.root,
+            scaleId: data.scaleId ?? fresh.scaleId,
+            timeSig: data.timeSig ?? fresh.timeSig,
+            roulette: { ...fresh.roulette, ...(data.roulette ?? {}), params: { ...fresh.roulette.params, ...(data.roulette?.params ?? {}) }, history: s.roulette.history },
+            chords: { ...fresh.chords, ...(data.chords ?? {}), favorites: s.chords.favorites },
+            lab808: { ...fresh.lab808, ...(data.lab808 ?? {}) },
+            mix: { ...fresh.mix, ...(data.mix ?? {}) },
+            song: data.song?.length ? data.song : defaultSong(),
+            mutation: { ...fresh.mutation, ...(data.mutation ?? {}), listen: 'off' as const },
+            soundLab: { ...s.soundLab, userPatches: [...s.soundLab.userPatches, ...patches.filter((p) => !known.has(p.id))] },
+            solo: [],
+            songMode: false,
+            undoStack: [],
+            redoStack: [],
+          };
+        }),
+      newSession: () =>
+        set((s) => {
+          const fresh = initialData();
+          return {
+            roulette: { ...fresh.roulette, params: s.roulette.params, history: s.roulette.history },
+            chords: { ...fresh.chords, params: s.chords.params, favorites: s.chords.favorites },
+            lab808: { ...fresh.lab808, params: s.lab808.params, sound: s.lab808.sound },
+            mix: fresh.mix,
+            song: defaultSong(),
+            mutation: fresh.mutation,
+            solo: [],
+            songMode: false,
+            project: null,
+            undoStack: [],
+            redoStack: [],
+          };
+        }),
       clearMelody: () =>
         set((s) => {
           const l = s.roulette.layers;
@@ -379,11 +441,16 @@ export const useStore = create<AppState>()(
     }),
     {
       name: `${APP_SLUG}-state-v1`,
-      version: 3,
+      version: 4,
       // v2: the melody starts on Grand Piano instead of Dark Bell.
       migrate: (persisted, version) => {
         const st = persisted as Partial<AppState>;
         if (version < 2 && st.roulette?.layers?.main?.voice === 'darkBell') st.roulette.layers.main.voice = 'grandPiano';
+        // v4: structured melody mode is the default, and melodies follow the chords when there are some.
+        if (version < 4 && st.roulette) {
+          st.roulette.params = { ...st.roulette.params, mode: 'structured' };
+          st.roulette.followChords = true;
+        }
         return st as AppState;
       },
       // New state slices (chords, 808, mix) get their defaults when missing from older saves.
@@ -401,6 +468,7 @@ export const useStore = create<AppState>()(
             sound: { ...current.lab808.sound, ...(p.lab808?.sound ?? {}) },
           },
           mix: { ...current.mix, ...(p.mix ?? {}) },
+          song: p.song?.length ? p.song : current.song,
           soundLab: { ...current.soundLab, ...(p.soundLab ?? {}) },
           mutation: { ...current.mutation, ...(p.mutation ?? {}) },
           audioExport: { ...current.audioExport, ...(p.audioExport ?? {}) },
@@ -420,6 +488,8 @@ export const useStore = create<AppState>()(
         chords: s.chords,
         lab808: s.lab808,
         mix: s.mix,
+        song: s.song,
+        project: s.project,
         soundLab: s.soundLab,
         mutation: { ...s.mutation, listen: 'off' as MutationState['listen'] },
         audioExport: s.audioExport,
@@ -435,3 +505,37 @@ setCustomPatches(useStore.getState().soundLab.userPatches);
 useStore.subscribe((st, prev) => {
   if (st.soundLab.userPatches !== prev.soundLab.userPatches) setCustomPatches(st.soundLab.userPatches);
 });
+
+/** What a saved project holds. Sounds it uses travel with it. */
+export interface ProjectData {
+  bpm: number;
+  root: number;
+  scaleId: string;
+  timeSig: [number, number];
+  roulette: Omit<RouletteState, 'history'>;
+  chords: Omit<ChordsState, 'favorites'>;
+  lab808: Lab808State;
+  mix: MixState;
+  song: SongSection[];
+  mutation: MutationState;
+  patches: SynthPatch[];
+}
+
+export function projectData(s: AppState): ProjectData {
+  const { history: _h, ...roulette } = s.roulette;
+  const { favorites: _f, ...chords } = s.chords;
+  const voices = new Set<string>([s.roulette.layers.main.voice, s.roulette.layers.counter.voice, s.roulette.layers.variation.voice, s.chords.voice, s.chords.bassVoice, s.mutation.voice]);
+  return {
+    bpm: s.bpm,
+    root: s.root,
+    scaleId: s.scaleId,
+    timeSig: s.timeSig,
+    roulette,
+    chords,
+    lab808: s.lab808,
+    mix: s.mix,
+    song: s.song,
+    mutation: { ...s.mutation, listen: 'off' },
+    patches: s.soundLab.userPatches.filter((p) => voices.has(`custom:${p.id}`)),
+  };
+}

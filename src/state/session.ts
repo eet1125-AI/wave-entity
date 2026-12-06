@@ -1,6 +1,7 @@
 import type { AppState } from './store';
 import type { PlaybackTrack } from '../audio/engine';
 import { chordsToNotes, progressionLength } from '../music/chords';
+import { songLength, tilePart, type SongPartKey } from '../music/song';
 
 export interface SessionPart {
   key: 'melody' | 'counter' | 'answer' | 'chords' | 'bass' | 'b808' | 'mutation';
@@ -20,13 +21,15 @@ export function sessionParts(s: AppState): SessionPart[] {
     { key: 'bass', label: 'Bass', track: { id: 'bass', notes: s.chords.bass, voice: s.chords.bassVoice, volumeDb: s.chords.bassVolumeDb, muted: !s.mix.bass, lengthBeats: chordLen } },
     { key: 'b808', label: '808', track: { id: '808', notes: s.lab808.notes, voice: 'subBass', volumeDb: 0, muted: !s.mix.b808, lengthBeats: s.lab808.lengthBeats, sound808: s.lab808.sound } },
   ];
-  // Solo: when any group is soloed, everything outside it is silent.
+  // Solo: when anything is soloed, everything else is silent. Soloing Melody keeps its layers.
   if (s.solo.length) {
-    const group: Record<SessionPart['key'], string> = { melody: 'melody', counter: 'melody', answer: 'melody', chords: 'chords', bass: 'bass', b808: 'b808', mutation: '' };
+    const solo = s.solo as string[];
     parts.forEach((p) => {
-      if (!s.solo.includes(group[p.key] as never)) p.track.muted = true;
+      const ok = solo.includes(p.key) || ((p.key === 'counter' || p.key === 'answer') && solo.includes('melody'));
+      if (!ok) p.track.muted = true;
     });
   }
+  if (s.songMode) return songParts(parts, s);
   if (s.mutation.listen !== 'off') {
     if (!s.mutation.withSession) parts.forEach((p) => (p.track.muted = true));
     const a = s.mutation.listen === 'A';
@@ -43,4 +46,22 @@ export function sessionParts(s: AppState): SessionPart[] {
 export function sessionLoopBeats(parts: SessionPart[], fallback: number): number {
   const lens = parts.filter((p) => p.track.notes.length && !p.track.muted).map((p) => p.track.lengthBeats ?? 16);
   return lens.length ? Math.max(...lens) : fallback;
+}
+
+/** The loop unit for the song: the longest part that has notes (muted or not). */
+export function songLoopBeats(parts: SessionPart[], fallback: number): number {
+  const lens = parts.filter((p) => p.track.notes.length).map((p) => p.track.lengthBeats ?? 16);
+  return lens.length ? Math.max(...lens) : fallback;
+}
+
+/** Lay every part out across the song arrangement. */
+function songParts(parts: SessionPart[], s: AppState): SessionPart[] {
+  const loop = songLoopBeats(parts, s.roulette.lengthBeats);
+  const total = songLength(s.song, loop);
+  return parts
+    .filter((p) => p.key !== 'mutation')
+    .map((p) => ({
+      ...p,
+      track: { ...p.track, notes: tilePart(p.track.notes, p.track.lengthBeats ?? loop, s.song, p.key as SongPartKey, loop), lengthBeats: total },
+    }));
 }

@@ -11,7 +11,7 @@ import { BIT_DEPTHS, SAMPLE_RATES } from '../pages/SoundLab';
 type What = 'mix' | 'parts' | 'both';
 
 /** Top-bar "WAV" button: bounce the full mix and/or each part as separate WAV files. */
-export function ExportAudio() {
+export function ExportAudio({ song = false, label = 'WAV', className = 'btn ghost sm wav-btn' }: { song?: boolean; label?: string; className?: string } = {}) {
   const [open, setOpen] = useState(false);
   const [what, setWhat] = useState<What>('mix');
   const [busy, setBusy] = useState<string | null>(null);
@@ -21,10 +21,11 @@ export function ExportAudio() {
 
   const run = async () => {
     const st = useStore.getState();
-    const parts = sessionParts({ ...st, mutation: { ...st.mutation, listen: 'off' } });
+    const songMode = song || st.songMode;
+    const parts = sessionParts({ ...st, songMode, mutation: { ...st.mutation, listen: 'off' } });
     const loop = sessionLoopBeats(parts, st.roulette.lengthBeats);
-    const base = `${st.settings.midiFilePrefix}_${NOTE_NAMES[st.root]}${getScale(st.scaleId).minor ? 'm' : ''}_${st.bpm}bpm`;
-    const ro = { bpm: st.bpm, sampleRate: opts.sampleRate, repeats: opts.repeats, tail: opts.tail ? 4 : 0, normalize: opts.normalize, trim: what === 'mix' };
+    const base = `${st.project ? st.project.name.replace(/[^a-z0-9#\-_ ]/gi, '').trim().replace(/\s+/g, '_') : st.settings.midiFilePrefix}${songMode ? '_song' : ''}_${NOTE_NAMES[st.root]}${getScale(st.scaleId).minor ? 'm' : ''}_${st.bpm}bpm`;
+    const ro = { bpm: st.bpm, sampleRate: opts.sampleRate, repeats: songMode ? 1 : opts.repeats, tail: opts.tail ? 4 : 0, normalize: opts.normalize, trim: what === 'mix' };
     const suffix = `${opts.sampleRate / 1000}k_${opts.bitDepth}bit`;
     const audible = parts.filter((p) => p.track.notes.length && !p.track.muted);
     if (!audible.length) {
@@ -61,14 +62,15 @@ export function ExportAudio() {
 
   return (
     <>
-      <button className="btn ghost sm wav-btn" onClick={() => setOpen(true)} title="Export audio (WAV)">
-        <Icon.download /> WAV
+      <button className={className} onClick={() => setOpen(true)} title={song ? 'Export the whole song as WAV' : 'Export audio (WAV)'}>
+        <Icon.download /> {label}
       </button>
       {open &&
         createPortal(
         <div className="modal-back" onClick={() => !busy && setOpen(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>Export audio</h2>
+            <h2>{song || useStore.getState().songMode ? 'Export song audio' : 'Export audio'}</h2>
+            {(song || useStore.getState().songMode) && <p className="fine">Renders the whole song arrangement from My Projects, once from start to end.</p>}
             <p className="fine">Renders the parts that are switched on in the top bar (MEL / CHD / BASS / 808), faster than real time.</p>
             <div className="seg wide">
               {(

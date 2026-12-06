@@ -54,7 +54,7 @@ export function ModuleBar({ parts, hasNotes, onClear, clearLabel = 'Clear all' }
 }
 
 /** A button that needs a second click within 3 seconds, for destructive actions. */
-export function ConfirmButton({ label, onConfirm, disabled, title, className = 'btn ghost danger' }: { label: string; onConfirm: () => void; disabled?: boolean; title?: string; className?: string }) {
+export function ConfirmButton({ label, onConfirm, disabled, title, className = 'btn ghost danger', confirmLabel = 'Click again to clear' }: { label: string; onConfirm: () => void; disabled?: boolean; title?: string; className?: string; confirmLabel?: string }) {
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
     if (!confirm) return;
@@ -72,7 +72,7 @@ export function ConfirmButton({ label, onConfirm, disabled, title, className = '
         onConfirm();
       }}
     >
-      {confirm ? 'Click again to clear' : label}
+      {confirm ? confirmLabel : label}
     </button>
   );
 }

@@ -1,4 +1,5 @@
 import { ModuleBar } from '../components/ModuleBar';
+import { NOTE_POOLS, PHRASE_SHAPES, RHYTHM_GENRES } from '../music/structured';
 import { useCallback, useMemo, useState } from 'react';
 import { type LayerId, useStore } from '../state/store';
 import {
@@ -51,6 +52,7 @@ export function MelodyRoulette() {
   };
 
   const active = layers[activeLayer];
+  const structured = (params.mode ?? 'structured') === 'structured';
   const hasMelody = layers.main.notes.length > 0;
 
   const generate = useCallback(
@@ -200,9 +202,46 @@ export function MelodyRoulette() {
             <Select label="Key" value={root} options={NOTE_NAMES.map((n, i) => ({ value: i, label: n }))} onChange={(v) => s.setKey(v, scaleId)} />
             <Select label="Scale" value={scaleId} options={SCALES.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => s.setKey(root, v)} />
           </div>
+          <Segmented<'structured' | 'random'>
+            label="Mode"
+            value={structured ? 'structured' : 'random'}
+            options={[
+              { value: 'structured', label: 'Structured' },
+              { value: 'random', label: 'Free / random' },
+            ]}
+            onChange={(mode) => s.setParams({ mode })}
+          />
+          <p className="fine">
+            {structured
+              ? 'Builds a one-bar hook and repeats it with variations, landing on chord tones and resolving home, like a producer would.'
+              : 'Anything goes: every bar is new. Good for happy accidents.'}
+          </p>
+          {structured && (
+            <>
+              <div className="ctl-row two">
+                <Select label="Rhythm style" value={params.rhythmGenre ?? 'trap'} options={RHYTHM_GENRES} onChange={(rhythmGenre) => s.setParams({ rhythmGenre })} />
+                <Select label="Note pool" value={params.notePool ?? 'minorPent'} options={NOTE_POOLS} onChange={(notePool) => s.setParams({ notePool })} />
+              </div>
+              <Segmented
+                label="Phrase shape"
+                value={params.phraseShape ?? 'AAAB'}
+                options={PHRASE_SHAPES.map((x) => ({ value: x.value, label: x.label }))}
+                onChange={(phraseShape) => s.setParams({ phraseShape })}
+              />
+              <Slider
+                label="Chaos"
+                value={params.chaos ?? 0}
+                min={0}
+                max={1}
+                onChange={(chaos) => s.setParams({ chaos })}
+                format={pct}
+                title="0% = tight, repetitive hook. 100% = close to Free mode."
+              />
+            </>
+          )}
           <Select label="Mood" value={params.mood} options={MOODS.map((m) => ({ value: m, label: cap(m) }))} onChange={(mood) => s.setParams({ mood })} />
           <Segmented
-            label="Bars"
+            label="Loop length (bars)"
             value={params.bars}
             options={[1, 2, 4, 8, 16].map((b) => ({ value: b, label: String(b) }))}
             onChange={(bars) => s.setParams({ bars })}
@@ -221,7 +260,8 @@ export function MelodyRoulette() {
           <Slider label="Note density" value={params.density} min={0.05} max={1} onChange={(density) => s.setParams({ density })} format={pct} />
           <Slider label="Rhythmic complexity" value={params.complexity} min={0} max={1} onChange={(complexity) => s.setParams({ complexity })} format={pct} />
           <Slider label="Swing" value={params.swing} min={0} max={1} onChange={(swing) => s.setParams({ swing })} format={pct} />
-          <Slider label="Randomness" value={params.randomness} min={0} max={1} onChange={(randomness) => s.setParams({ randomness })} format={pct} />
+          <Slider label={structured ? 'Variation between repeats' : 'Randomness'} value={params.randomness} min={0} max={1} onChange={(randomness) => s.setParams({ randomness })} format={pct} />
+          <Slider label="Humanize" value={params.humanize ?? 0} min={0} max={1} onChange={(humanize) => s.setParams({ humanize })} format={pct} title="Small timing and velocity drift so it feels played, not programmed" />
           <div className="ctl-row two">
             <Select
               label="Lowest octave"

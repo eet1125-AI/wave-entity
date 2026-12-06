@@ -16,7 +16,7 @@ That's it. Use Chrome or Edge for the best sound.
 2. Click the small **install icon** at the right end of the address bar (a monitor with a down arrow). Or open the browser menu (⋮) and choose **Install WAVE ENTITY** / **Apps → Install this site as an app**.
 3. It now has its own icon on your desktop / Start menu / Dock and opens in its own window, like any other program. It also works offline.
 
-## What's in it right now (build steps 1–3)
+## What's in it
 
 - **Dashboard** with every tool one click away.
 - **Global transport**: play / stop, BPM (type it, arrow keys, or tap tempo), time signature, session key and scale, metronome, master volume and level meter.
@@ -62,6 +62,21 @@ That's it. Use Chrome or Edge for the best sound.
 
 Coming next: multi-track projects, full-song MIDI / WAV export and Serum settings export (step 4). Those sections are already in the menu and show what they'll do.
 
+### Structured melodies (Melody Roulette)
+- **Structured mode** (default) writes like a producer: a one-bar hook, repeated with small changes in an A-A-A-B, call-and-response or A-A-B-A shape. Strong beats land on chord tones (following the Chord Explorer chords when you have some), the line moves mostly by step, and the phrase resolves home.
+- **Rhythm style**: Trap, Drill, Dark/Cinematic, Melodic/R&B or Boom bap rhythm templates, including triplets and dotted groupings.
+- **Note pool**: narrow the notes to minor pentatonic, harmonic minor, phrygian or major pentatonic (always kept in key).
+- **Chaos** blends back toward the free/random generator. **Humanize** adds small timing and velocity drift.
+
+### My Projects
+- Save the whole session as a project in your browser (IndexedDB). Open, rename, duplicate and delete projects. The open project saves itself automatically (Ctrl+S saves right away).
+- **Mixer**: volume, mute, solo and instrument for Melody, Counter, Answer, Chords, Bass and 808.
+- **Song arrangement**: sections (Intro, Hook, Verse…) that repeat your loop with the parts you switch on. Play the whole song, export it as one multi-track MIDI file, or as WAV (mix and/or stems).
+
+### Serum 2
+- **Sound Lab → Serum 2 → Download Serum 2 preset** writes a `.SerumPreset` with the oscillator levels, octave, unison, sub, noise, envelopes, filter, mono and distortion of your sound. Pick the wavetable shape in Serum. The file format is unofficial (community reverse-engineered), so if Serum ever refuses a file, use live control.
+- **Live control over MIDI** (Chrome/Edge): send the sound's settings as MIDI CCs to Serum through a loopMIDI port. Use the Learn buttons with Serum's MIDI Learn once, then "Send this sound to Serum" or tick "Follow knob changes live".
+
 ## Getting the MIDI into Studio One 7
 
 1. In Melody Roulette, click one of the **Export MIDI** buttons. The `.mid` file lands in your Downloads folder.
@@ -102,3 +117,4 @@ Every push to `main` builds and deploys to GitHub Pages through `.github/workflo
 ## Credits
 
 Grand Piano samples: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, licensed CC BY 3.0 (via the Tone.js audio repository).
+- Serum 2 file format research: [serum-preset-packager](https://github.com/KennethWussmann/serum-preset-packager) and [node-serum2-preset-packager](https://github.com/CharlesBT/node-serum2-preset-packager) (MIT; its Init preset is the template in `src/export/serum2-init.json`). Serum is a trademark of Xfer Records; this app is not affiliated with Xfer.

@@ -18,6 +18,8 @@ export function TransportBar() {
   const mix = useStore((s) => s.mix);
   const setMix = useStore((s) => s.setMix);
   const solo = useStore((s) => s.solo);
+  const songMode = useStore((s) => s.songMode);
+  const setSongMode = useStore((s) => s.setSongMode);
   const mixHas = useStore(
     useShallow((s) => ({
       melody: s.roulette.layers.main.notes.length > 0,
@@ -158,6 +160,11 @@ export function TransportBar() {
         ))}
       </div>
 
+      {songMode && (
+        <button className="song-badge" onClick={() => setSongMode(false)} title="Song mode: the transport plays the whole arrangement. Click to go back to looping.">
+          SONG ✕
+        </button>
+      )}
       <ExportAudio />
 
       <div className="t-group master">

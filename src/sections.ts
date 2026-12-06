@@ -18,7 +18,7 @@ export const SECTIONS: SectionDef[] = [
   { id: 'lab808', name: '808 Laboratory', short: '808 Lab', icon: Icon.bass, blurb: 'A step sequencer for 808s with slides, glides, distortion and seven 808 styles.', step: 1 },
   { id: 'soundlab', name: 'Sound Lab', short: 'Sound Lab', icon: Icon.wave, blurb: 'Real-time synth design with presets, a randomiser, a playable keyboard and WAV export.', step: 1 },
   { id: 'mutation', name: 'Melody Mutation', short: 'Mutation', icon: Icon.dna, blurb: 'Reverse, invert, darken, simplify or scramble a melody while always keeping the original.', step: 1 },
-  { id: 'projects', name: 'My Projects', short: 'Projects', icon: Icon.folder, blurb: 'Multi-track projects saved in your browser, with full-song MIDI and WAV export.', step: 4 },
+  { id: 'projects', name: 'My Projects', short: 'Projects', icon: Icon.folder, blurb: 'Save and reopen projects in your browser, mix the tracks, arrange a full song and export it as MIDI or WAV.', step: 1 },
   { id: 'settings', name: 'Settings', short: 'Settings', icon: Icon.gear, blurb: 'Preferences.', step: 1 },
 ];
 

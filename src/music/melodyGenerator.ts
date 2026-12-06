@@ -1,6 +1,7 @@
 import { Rng } from '../lib/random';
 import type { Note } from './types';
 import { uid } from './types';
+import { DEFAULT_STRUCTURED, type NotePool, type PhraseShape, type RhythmGenre, generateStructured, humanize } from './structured';
 import {
   type KeyRoot,
   type Mood,
@@ -32,6 +33,15 @@ export interface MelodyParams {
   seed?: number;
   /** Optional chord timeline: strong-beat notes land on chord tones. */
   chords?: { start: number; end: number; pcs: number[] }[];
+  /** 'structured' = motif + phrase shapes + chord tones; 'random' = the free generator. */
+  mode?: 'structured' | 'random';
+  rhythmGenre?: RhythmGenre;
+  phraseShape?: PhraseShape;
+  notePool?: NotePool;
+  /** Structured mode only: 0 = tight and repetitive, 1 = close to random mode. */
+  chaos?: number;
+  /** Timing and velocity drift, 0..1. */
+  humanize?: number;
 }
 
 export const DEFAULT_MELODY_PARAMS: MelodyParams = {
@@ -47,6 +57,12 @@ export const DEFAULT_MELODY_PARAMS: MelodyParams = {
   swing: 0,
   randomness: 0.35,
   mood: 'dark',
+  mode: 'structured',
+  rhythmGenre: DEFAULT_STRUCTURED.rhythmGenre,
+  phraseShape: DEFAULT_STRUCTURED.phraseShape,
+  notePool: DEFAULT_STRUCTURED.notePool,
+  chaos: DEFAULT_STRUCTURED.chaos,
+  humanize: 0.25,
 };
 
 interface MoodProfile {
@@ -298,6 +314,31 @@ export interface GeneratedMelody {
 }
 
 export function generateMelody(params: MelodyParams): GeneratedMelody {
+  let g: GeneratedMelody;
+  if ((params.mode ?? 'structured') === 'structured') {
+    // Fix the seed up front so a history replay reproduces the chaos bars too.
+    const seed = params.seed ?? new Rng().seed;
+    params = { ...params, seed };
+    const free = params.chaos ? generateRandom({ ...params, seed: seed + 7 }) : null;
+    const bpb = params.beatsPerBar;
+    const randomBars = free
+      ? (bar: number) =>
+          free.notes
+            .filter((n) => n.start >= bar * bpb - 1e-6 && n.start < (bar + 1) * bpb - 1e-6)
+            .map((n) => ({ start: n.start, len: n.duration / 0.95, pitch: n.pitch, vel: n.velocity }))
+      : undefined;
+    g = generateStructured(params, {
+      rhythmGenre: params.rhythmGenre ?? DEFAULT_STRUCTURED.rhythmGenre,
+      phraseShape: params.phraseShape ?? DEFAULT_STRUCTURED.phraseShape,
+      notePool: params.notePool ?? DEFAULT_STRUCTURED.notePool,
+      chaos: clamp(params.chaos ?? 0, 0, 1),
+    }, randomBars);
+    if (params.swing > 0) g.notes = g.notes.map((n) => ({ ...n, start: applySwing(n.start, params.swing) }));
+  } else g = generateRandom(params);
+  return { ...g, notes: sortNotes(humanize(g.notes, params.humanize ?? 0, g.seed + 1)) };
+}
+
+function generateRandom(params: MelodyParams): GeneratedMelody {
   const rng = new Rng(params.seed);
   const prof = PROFILES[params.mood];
   const [lo, hi] = pitchRange(params, prof);

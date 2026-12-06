@@ -17,6 +17,7 @@ import { engine } from '../audio/engine';
 import { renderPatch, wavBytes } from '../audio/render';
 import type { BitDepth } from '../audio/wav';
 import { Keyboard } from '../components/Keyboard';
+import { SerumPanel } from '../components/SerumPanel';
 import { Panel, Segmented, Select, Slider } from '../components/controls';
 import { Icon } from '../components/Icons';
 import { downloadBytes, safeFileName } from '../export/midi';
@@ -380,6 +381,7 @@ export function SoundLab() {
               </button>
               <p className="fine">Renders the sound with its effects tail, normalized, ready to drop into Studio One or a sampler.</p>
             </Panel>
+            <SerumPanel patch={patch} />
           </div>
         </div>
       </div>
