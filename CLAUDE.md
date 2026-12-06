@@ -31,6 +31,7 @@ npm run lint    # oxlint
 
 ## Roadmap
 - All four steps are done. Step 4 added: Structured melody mode (`src/music/structured.ts`), My Projects (IndexedDB in `src/state/projects.ts`, autosave in `src/state/autosave.ts`), mixer, song arrangement (`src/music/song.ts`, song mode in `src/state/session.ts`), Serum 2 export (`src/export/serum.ts`) with a Web MIDI CC fallback, and the neon theme (end of `src/index.css`).
+- Undo is automatic: a store subscriber at the bottom of `src/state/store.ts` snapshots the music before each change (bursts merged). Don't push to `undoStack` by hand. Versions (`takes`) come from `addTake` calls after Generate/Variation and show in `components/VersionStrip.tsx`.
 - Gotchas: Tone's `.mute` is undone by a later `volume.rampTo`, so the engine skips scheduling muted tracks. PatchSynth nodes must use their own context (offline render). The `.SerumPreset` format is unofficial: header + CBOR + zstd raw blocks, built from an MIT Init template.
 
 ## Credits and licensing
