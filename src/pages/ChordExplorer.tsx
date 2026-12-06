@@ -1,4 +1,5 @@
 import { ModuleBar } from '../components/ModuleBar';
+import { VersionStrip } from '../components/VersionStrip';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ChordRhythm, useStore } from '../state/store';
 import {
@@ -83,6 +84,7 @@ export function ChordExplorer() {
   const generate = async () => {
     const { chords } = generateProgression({ ...params, root, scaleId, seed: undefined });
     setProgression(chords);
+    useStore.getState().addTake('chords', chords.map(chordName).join(' '));
     if (!engine.playing) await engine.play();
   };
 
@@ -197,6 +199,7 @@ export function ChordExplorer() {
         hasNotes={progression.length + cs.bass.length > 0}
         onClear={() => s.setChords({ progression: [], bass: [] })}
       />
+      <VersionStrip module="chords" current={progression} onSave={() => s.addTake('chords', `Saved · ${progression.map(chordName).join(' ')}`)} />
 
       <div className="roulette-grid">
         <Panel title="Progression" className="controls-panel">

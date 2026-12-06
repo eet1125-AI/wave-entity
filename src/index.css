@@ -568,3 +568,24 @@ input[type='range']::-webkit-slider-thumb { width: 16px; height: 16px; backgroun
 .proj-list-panel { position: sticky; top: 0; }
 .song-badge { border: 1px solid var(--accent-3); color: #fff; background: rgba(255, 43, 214, 0.18); border-radius: 99px; padding: 5px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; cursor: pointer; box-shadow: var(--glow-m); }
 .content { background-size: auto, auto, 44px 44px, 44px 44px, auto; }
+
+/* Version strip */
+.version-strip { display: flex; align-items: center; gap: 10px; margin: -6px 0 16px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 12px; background: rgba(8, 12, 36, 0.6); }
+.vs-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: #b7c1ec; flex: none; }
+.vs-list { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; padding: 2px; scrollbar-width: thin; }
+.vs-item { display: flex; align-items: stretch; flex: none; border: 1px solid var(--line-2); border-radius: 10px; background: rgba(16, 23, 62, 0.8); overflow: hidden; }
+.vs-item.current { border-color: var(--accent); box-shadow: 0 0 12px rgba(25, 240, 255, 0.3); }
+.vs-item.pinned { border-color: #ffd166; }
+.vs-item.current.pinned { box-shadow: 0 0 12px rgba(255, 209, 102, 0.35); }
+.vs-main { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: baseline; text-align: left; padding: 4px 8px; border: 0; background: transparent; cursor: pointer; max-width: 280px; }
+.vs-main small { grid-column: 2; color: var(--dim); font-size: 10.5px; }
+.vs-num { font-family: var(--mono); font-size: 11px; color: var(--accent); }
+.vs-label { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-pin, .vs-del { border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--dim); cursor: pointer; padding: 0 7px; font-size: 13px; }
+.vs-pin.on { color: #ffd166; text-shadow: 0 0 8px rgba(255, 209, 102, 0.7); }
+.vs-pin:hover, .vs-del:hover { color: var(--text); }
+.t-btn:disabled { opacity: 0.35; cursor: default; }
+.vs-main { grid-template-columns: auto auto 1fr; }
+.vs-main small { grid-column: 3; }
+.vs-thumb { width: 44px; height: 18px; fill: var(--accent); opacity: 0.85; align-self: center; grid-row: span 2; filter: drop-shadow(0 0 2px rgba(25, 240, 255, 0.6)); }
+.vs-num { grid-row: span 2; align-self: center; }

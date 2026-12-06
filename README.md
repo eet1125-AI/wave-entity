@@ -68,6 +68,10 @@ Coming next: multi-track projects, full-song MIDI / WAV export and Serum setting
 - **Note pool**: narrow the notes to minor pentatonic, harmonic minor, phrygian or major pentatonic (always kept in key).
 - **Chaos** blends back toward the free/random generator. **Humanize** adds small timing and velocity drift.
 
+### Undo and versions
+- **Undo / Redo** buttons sit next to Play in the top bar (or Ctrl+Z / Ctrl+Shift+Z). They work across every tool: melody, chords, bass, 808, mutation, key changes and the song arrangement. Hover to see what will be undone. Quick bursts of edits (dragging a note) count as one step, and up to 100 steps are kept.
+- **Versions** strip under Melody Roulette, Chord Explorer and 808 Lab: every Generate, Variation or Surprise is kept (the last 10), each with a tiny picture of its notes. Click one to jump back to it while the beat keeps playing, so you can flip between ideas. Press ★ to keep a version for good, or **+ Save version** to keep your own edits. Versions survive closing the browser.
+
 ### My Projects
 - Save the whole session as a project in your browser (IndexedDB). Open, rename, duplicate and delete projects. The open project saves itself automatically (Ctrl+S saves right away).
 - **Mixer**: volume, mute, solo and instrument for Melody, Counter, Answer, Chords, Bass and 808.

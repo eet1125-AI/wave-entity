@@ -19,6 +19,10 @@ export function TransportBar() {
   const setMix = useStore((s) => s.setMix);
   const solo = useStore((s) => s.solo);
   const songMode = useStore((s) => s.songMode);
+  const undoLabel = useStore((s) => s.undoStack[s.undoStack.length - 1]?.label);
+  const redoLabel = useStore((s) => s.redoStack[s.redoStack.length - 1]?.label);
+  const undo = useStore((s) => s.undo);
+  const redo = useStore((s) => s.redo);
   const setSongMode = useStore((s) => s.setSongMode);
   const mixHas = useStore(
     useShallow((s) => ({
@@ -80,6 +84,12 @@ export function TransportBar() {
         </button>
         <button className="t-btn" onClick={() => engine.stop()} title="Stop and return to start" aria-label="Stop">
           <Icon.stop />
+        </button>
+        <button className="t-btn sm" onClick={undo} disabled={!undoLabel} title={undoLabel ? `Undo: ${undoLabel} (Ctrl+Z)` : 'Nothing to undo'} aria-label="Undo">
+          <Icon.undo />
+        </button>
+        <button className="t-btn sm" onClick={redo} disabled={!redoLabel} title={redoLabel ? `Redo: ${redoLabel} (Ctrl+Shift+Z)` : 'Nothing to redo'} aria-label="Redo">
+          <Icon.redo />
         </button>
         <span className="t-pos" ref={posRef}>
           1.1.1

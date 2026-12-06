@@ -1,4 +1,5 @@
 import { ModuleBar } from '../components/ModuleBar';
+import { VersionStrip } from '../components/VersionStrip';
 import { NOTE_POOLS, PHRASE_SHAPES, RHYTHM_GENRES } from '../music/structured';
 import { useCallback, useMemo, useState } from 'react';
 import { type LayerId, useStore } from '../state/store';
@@ -42,7 +43,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export function MelodyRoulette() {
   const s = useStore();
   const { roulette, root, scaleId, timeSig, bpm, settings } = s;
-  const { params, layers, activeLayer, lengthBeats, grid, history } = roulette;
+  const { params, layers, activeLayer, lengthBeats, grid } = roulette;
   const progression = s.chords.progression;
   const bpb = timeSig[0] * (4 / timeSig[1]);
   const [toast, setToast] = useState<string | null>(null);
@@ -74,6 +75,7 @@ export function MelodyRoulette() {
       if (layers.counter.notes.length) s.updateLayer('counter', { notes: generateCounterMelody(g.notes, p, g.lengthBeats) });
       if (layers.variation.notes.length) s.updateLayer('variation', { notes: generateComplementaryVariation(g.notes, p, g.lengthBeats) });
       s.setActiveLayer('main');
+      s.addTake('melody', label ?? (override ? `New variation · ${cap(p.mood)}` : `${cap(p.mood)} · ${p.mode === 'random' ? 'free' : `${cap(p.rhythmGenre ?? 'trap')} ${p.phraseShape ?? 'AAAB'}`} · ${p.bars} bars`));
       s.pushHistory({
         id: uid('h'),
         label: label ?? `${keyLabel(root, scaleId)} · ${cap(p.mood)}`,
@@ -97,6 +99,7 @@ export function MelodyRoulette() {
     s.updateLayer('counter', { notes: [] });
     s.updateLayer('variation', { notes: [] });
     s.setActiveLayer('main');
+    s.addTake('melody', `Surprise · ${NOTE_NAMES[p.root]} ${getScale(p.scaleId).name}`);
     s.pushHistory({
       id: uid('h'),
       label: `Surprise · ${NOTE_NAMES[p.root]} ${getScale(p.scaleId).name} · ${cap(p.mood)}`,
@@ -195,6 +198,7 @@ export function MelodyRoulette() {
         onClear={() => s.clearMelody()}
         clearLabel="Clear all layers"
       />
+      <VersionStrip module="melody" current={layers} onSave={() => s.addTake('melody', `Saved · ${keyLabel(root, scaleId)}`)} />
 
       <div className="roulette-grid">
         <Panel title="Generator" className="controls-panel">
@@ -430,44 +434,6 @@ export function MelodyRoulette() {
               </div>
             </Panel>
 
-            <Panel
-              title="History"
-              className="history-panel"
-              actions={
-                history.length > 0 && (
-                  <button className="btn ghost sm" onClick={s.clearHistory}>
-                    Clear
-                  </button>
-                )
-              }
-            >
-              {history.length === 0 ? (
-                <p className="fine">Every idea you generate lands here, so you can always go back.</p>
-              ) : (
-                <ul className="history">
-                  {history.map((h) => (
-                    <li key={h.id}>
-                      <button
-                        onClick={() => {
-                          if (h.params.root !== root || h.params.scaleId !== scaleId) {
-                            useStore.setState({ root: h.params.root, scaleId: h.params.scaleId });
-                          }
-                          s.setParams({ ...h.params });
-                          s.commitNotes('main', h.notes, h.lengthBeats);
-                          s.setActiveLayer('main');
-                        }}
-                        title={`Seed ${h.seed}`}
-                      >
-                        <span>{h.label}</span>
-                        <small>
-                          {h.params.bars} bars · {h.notes.length} notes · {new Date(h.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                        </small>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
           </div>
         </div>
       </div>

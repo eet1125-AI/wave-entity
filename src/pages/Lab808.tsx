@@ -1,4 +1,5 @@
 import { ModuleBar } from '../components/ModuleBar';
+import { VersionStrip } from '../components/VersionStrip';
 import { useState } from 'react';
 import { useStore } from '../state/store';
 import { STYLES_808, type Style808Id, styleSound } from '../audio/bass808';
@@ -42,6 +43,7 @@ export function Lab808() {
       seed: undefined,
     });
     s.set808({ notes: g.notes, lengthBeats: g.lengthBeats });
+    s.addTake('b808', `${styleName} · ${g.lengthBeats / bpb} bars`);
     s.setMix({ b808: true });
     setSelected(null);
     if (!engine.playing) await engine.play();
@@ -50,6 +52,7 @@ export function Lab808() {
   const variation = () => {
     if (!notes.length) return generate();
     s.set808({ notes: vary808(notes, { ...params, root, scaleId }, lengthBeats, 0.5) });
+    s.addTake('b808', `Variation · ${styleName}`);
   };
 
   const commit = (n: Note[]) => s.set808({ notes: enforceMono(n, lengthBeats) });
@@ -111,6 +114,7 @@ export function Lab808() {
         </div>
       </div>
       <ModuleBar parts={[['b808', '808']]} hasNotes={notes.length > 0} onClear={() => s.set808({ notes: [] })} clearLabel="Clear pattern" />
+      <VersionStrip module="b808" current={notes} onSave={() => s.addTake('b808', `Saved · ${styleName}`)} />
 
       <div className="lab-grid">
         <Panel title="Pattern" className="controls-panel">

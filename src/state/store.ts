@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Note } from '../music/types';
-import { cloneNotes } from '../music/types';
+import { cloneNotes, uid } from '../music/types';
 import { type MelodyParams, DEFAULT_MELODY_PARAMS } from '../music/melodyGenerator';
 import { beatsPerBar } from '../music/theory';
 import { changeKey, fitToScale } from '../music/edit';
@@ -131,9 +131,27 @@ export interface SettingsState {
   showNoteNames: boolean;
 }
 
-interface Snapshot {
-  layers: Layers;
-  lengthBeats: number;
+/** Everything Undo can put back: the music in every tool (not volumes, settings or knob positions). */
+export interface Snapshot {
+  label: string;
+  root: number;
+  scaleId: string;
+  roulette: { layers: Layers; lengthBeats: number };
+  chords: Pick<ChordsState, 'progression' | 'bass' | 'rhythm' | 'voice' | 'bassVoice'>;
+  lab808: Pick<Lab808State, 'notes' | 'lengthBeats' | 'sound'>;
+  mutation: Pick<MutationState, 'original' | 'originalLength' | 'mutated' | 'mutatedLength' | 'steps' | 'source'>;
+  song: SongSection[];
+}
+
+export type TakeModule = 'melody' | 'chords' | 'b808';
+/** A saved version of one tool's idea, for the version strip. */
+export interface Take {
+  id: string;
+  module: TakeModule;
+  label: string;
+  createdAt: number;
+  pinned: boolean;
+  data: Record<string, unknown>;
 }
 
 export interface AppState {
@@ -164,6 +182,7 @@ export interface AppState {
   shared: { melody: Note[] | null; from: string | null; lengthBeats: number };
   undoStack: Snapshot[];
   redoStack: Snapshot[];
+  takes: Take[];
 
   setSection: (s: SectionId) => void;
   setBpm: (bpm: number) => void;
@@ -181,6 +200,11 @@ export interface AppState {
   clearHistory: () => void;
   undo: () => void;
   redo: () => void;
+  /** Save the tool's current idea as a version (keeps the last 10 plus starred ones). */
+  addTake: (module: TakeModule, label: string) => void;
+  restoreTake: (id: string) => void;
+  togglePinTake: (id: string) => void;
+  deleteTake: (id: string) => void;
   setSettings: (p: Partial<SettingsState>) => void;
   setChords: (p: Partial<ChordsState>) => void;
   setChordParams: (p: Partial<ChordParams>) => void;
@@ -280,9 +304,58 @@ const initialData = () => ({
   shared: { melody: null, from: null, lengthBeats: 16 },
   undoStack: [] as Snapshot[],
   redoStack: [] as Snapshot[],
+  takes: [] as Take[],
 });
 
-const MAX_UNDO = 60;
+const MAX_UNDO = 100;
+const MAX_TAKES = 10;
+let restoring = false;
+
+function takeSnapshot(s: AppState, label: string): Snapshot {
+  const { progression, bass, rhythm, voice, bassVoice } = s.chords;
+  const { notes, lengthBeats, sound } = s.lab808;
+  const { original, originalLength, mutated, mutatedLength, steps, source } = s.mutation;
+  return {
+    label,
+    root: s.root,
+    scaleId: s.scaleId,
+    roulette: { layers: s.roulette.layers, lengthBeats: s.roulette.lengthBeats },
+    chords: { progression, bass, rhythm, voice, bassVoice },
+    lab808: { notes, lengthBeats, sound },
+    mutation: { original, originalLength, mutated, mutatedLength, steps, source },
+    song: s.song,
+  };
+}
+
+function applySnapshot(s: AppState, snap: Snapshot): Partial<AppState> {
+  return {
+    root: snap.root,
+    scaleId: snap.scaleId,
+    roulette: { ...s.roulette, ...snap.roulette, params: { ...s.roulette.params, root: snap.root, scaleId: snap.scaleId } },
+    chords: { ...s.chords, ...snap.chords },
+    lab808: { ...s.lab808, ...snap.lab808 },
+    mutation: { ...s.mutation, ...snap.mutation },
+    song: snap.song,
+  };
+}
+
+function takeData(s: AppState, module: TakeModule): Record<string, unknown> {
+  if (module === 'melody') return { layers: s.roulette.layers, lengthBeats: s.roulette.lengthBeats, params: s.roulette.params, root: s.root, scaleId: s.scaleId };
+  if (module === 'chords') return { progression: s.chords.progression, bass: s.chords.bass, rhythm: s.chords.rhythm, params: s.chords.params };
+  return { notes: s.lab808.notes, lengthBeats: s.lab808.lengthBeats, sound: s.lab808.sound, params: s.lab808.params };
+}
+
+/** Which tool a change touched, for the Undo button's label. */
+function changeLabel(a: AppState, b: AppState): string | null {
+  if (a.root !== b.root || a.scaleId !== b.scaleId) return 'Key change';
+  if (a.roulette.layers !== b.roulette.layers || a.roulette.lengthBeats !== b.roulette.lengthBeats) return 'Melody';
+  if (a.chords.progression !== b.chords.progression || a.chords.rhythm !== b.chords.rhythm || a.chords.voice !== b.chords.voice) return 'Chords';
+  if (a.chords.bass !== b.chords.bass || a.chords.bassVoice !== b.chords.bassVoice) return 'Bass';
+  if (a.lab808.notes !== b.lab808.notes || a.lab808.lengthBeats !== b.lab808.lengthBeats || a.lab808.sound !== b.lab808.sound) return '808';
+  if (a.mutation.original !== b.mutation.original || a.mutation.mutated !== b.mutation.mutated) return 'Mutation';
+  if (a.song !== b.song) return 'Song arrangement';
+  return null;
+}
 
 export const useStore = create<AppState>()(
   persist(
@@ -312,8 +385,6 @@ export const useStore = create<AppState>()(
             scaleId,
             chords: { ...s.chords, progression, bass: changeKey(s.chords.bass, s.root, root), params: { ...s.chords.params, root, scaleId } },
             lab808: { ...s.lab808, notes: move808(s.lab808.notes), params: { ...s.lab808.params, root, scaleId } },
-            undoStack: [...s.undoStack, { layers: s.roulette.layers, lengthBeats: s.roulette.lengthBeats }].slice(-MAX_UNDO),
-            redoStack: [],
             roulette: { ...s.roulette, layers, params: { ...s.roulette.params, root, scaleId } },
           };
         }),
@@ -338,10 +409,7 @@ export const useStore = create<AppState>()(
         })),
       commitNotes: (l, notes, lengthBeats) => {
         const s = get();
-        const snap: Snapshot = { layers: s.roulette.layers, lengthBeats: s.roulette.lengthBeats };
         set({
-          undoStack: [...s.undoStack, snap].slice(-MAX_UNDO),
-          redoStack: [],
           roulette: {
             ...s.roulette,
             lengthBeats: lengthBeats ?? s.roulette.lengthBeats,
@@ -355,22 +423,36 @@ export const useStore = create<AppState>()(
         const s = get();
         const prev = s.undoStack[s.undoStack.length - 1];
         if (!prev) return;
-        set({
-          undoStack: s.undoStack.slice(0, -1),
-          redoStack: [...s.redoStack, { layers: s.roulette.layers, lengthBeats: s.roulette.lengthBeats }],
-          roulette: { ...s.roulette, layers: prev.layers, lengthBeats: prev.lengthBeats },
-        });
+        restoring = true;
+        set({ ...applySnapshot(s, prev), undoStack: s.undoStack.slice(0, -1), redoStack: [...s.redoStack, takeSnapshot(s, prev.label)].slice(-MAX_UNDO) });
+        restoring = false;
       },
       redo: () => {
         const s = get();
         const next = s.redoStack[s.redoStack.length - 1];
         if (!next) return;
-        set({
-          redoStack: s.redoStack.slice(0, -1),
-          undoStack: [...s.undoStack, { layers: s.roulette.layers, lengthBeats: s.roulette.lengthBeats }],
-          roulette: { ...s.roulette, layers: next.layers, lengthBeats: next.lengthBeats },
-        });
+        restoring = true;
+        set({ ...applySnapshot(s, next), redoStack: s.redoStack.slice(0, -1), undoStack: [...s.undoStack, takeSnapshot(s, next.label)].slice(-MAX_UNDO) });
+        restoring = false;
       },
+      addTake: (module, label) =>
+        set((s) => {
+          const take: Take = { id: uid('take'), module, label, createdAt: Date.now(), pinned: false, data: takeData(s, module) };
+          const mine = [take, ...s.takes.filter((t) => t.module === module)];
+          const keep = new Set([...mine.filter((t) => !t.pinned).slice(0, MAX_TAKES), ...mine.filter((t) => t.pinned).slice(0, 30)].map((t) => t.id));
+          return { takes: [...mine.filter((t) => keep.has(t.id)), ...s.takes.filter((t) => t.module !== module)] };
+        }),
+      restoreTake: (id) =>
+        set((s) => {
+          const t = s.takes.find((x) => x.id === id);
+          if (!t) return {};
+          const d = t.data as never as Record<string, never>;
+          if (t.module === 'melody') return { root: d.root ?? s.root, scaleId: d.scaleId ?? s.scaleId, roulette: { ...s.roulette, layers: d.layers, lengthBeats: d.lengthBeats, params: d.params } };
+          if (t.module === 'chords') return { chords: { ...s.chords, progression: d.progression, bass: d.bass, rhythm: d.rhythm, params: d.params } };
+          return { lab808: { ...s.lab808, notes: d.notes, lengthBeats: d.lengthBeats, sound: d.sound, params: d.params } };
+        }),
+      togglePinTake: (id) => set((s) => ({ takes: s.takes.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t)) })),
+      deleteTake: (id) => set((s) => ({ takes: s.takes.filter((t) => t.id !== id) })),
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
       setChords: (p) => set((s) => ({ chords: { ...s.chords, ...p } })),
       setChordParams: (p) => set((s) => ({ chords: { ...s.chords, params: { ...s.chords.params, ...p } } })),
@@ -427,8 +509,6 @@ export const useStore = create<AppState>()(
         set((s) => {
           const l = s.roulette.layers;
           return {
-            undoStack: [...s.undoStack, { layers: l, lengthBeats: s.roulette.lengthBeats }].slice(-MAX_UNDO),
-            redoStack: [],
             roulette: { ...s.roulette, layers: { main: { ...l.main, notes: [] }, counter: { ...l.counter, notes: [] }, variation: { ...l.variation, notes: [] } } },
           };
         }),
@@ -495,6 +575,7 @@ export const useStore = create<AppState>()(
         audioExport: s.audioExport,
         settings: s.settings,
         shared: s.shared,
+        takes: s.takes,
       }),
     },
   ),
@@ -539,3 +620,19 @@ export function projectData(s: AppState): ProjectData {
     patches: s.soundLab.userPatches.filter((p) => voices.has(`custom:${p.id}`)),
   };
 }
+
+// Automatic undo: every change to the music records the state before it. Quick
+// bursts (dragging a note or a slider) count as one step.
+let lastChange = 0;
+useStore.subscribe((st, prev) => {
+  if (restoring) return;
+  // Opening a project or starting fresh resets the stacks: don't record across that.
+  if (st.undoStack !== prev.undoStack || st.redoStack !== prev.redoStack) return;
+  const label = changeLabel(st, prev);
+  if (!label) return;
+  const now = Date.now();
+  const burst = now - lastChange < 700 && prev.undoStack[prev.undoStack.length - 1]?.label === label;
+  lastChange = now;
+  if (burst) return;
+  useStore.setState({ undoStack: [...prev.undoStack, takeSnapshot(prev, label)].slice(-MAX_UNDO), redoStack: [] });
+});
