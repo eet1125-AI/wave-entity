@@ -887,3 +887,89 @@ html[data-theme='phosphor'] {
 :where(html[data-theme='phosphor']) .page-head::before { filter: hue-rotate(-60deg) saturate(1.2); }
 :where(html[data-theme='phosphor']) .hero h1 { background-image: linear-gradient(90deg, #d8ffe6, var(--accent) 60%, var(--accent-2)); }
 :where(html[data-theme='phosphor']) .kb-key.white { background: linear-gradient(180deg, #b8ffd2, #7fd9a3); }
+
+/* ---------- STREET: Eric's own — rusted white metal + frosted glass over his graffiti-alley photo ---------- */
+html[data-theme='street'] {
+  color-scheme: light;
+  --bg: #6f6a62; --bg-2: #d9d6cf; --panel: rgba(242, 241, 237, 0.5); --panel-2: #efede8;
+  --line: rgba(40, 36, 30, 0.16); --line-2: rgba(40, 36, 30, 0.26);
+  --text: #161c2a; --muted: #3f4656; --dim: #6a6f7a;
+  --accent: #1f2b44; --accent-2: #8a4b2a; --accent-3: #b0306e;
+  --glow-c: 0 0 0 transparent; --glow-m: 0 0 0 transparent;
+  --a-rgb: 31, 43, 68; --m-rgb: 176, 48, 110; --p-rgb: 138, 75, 42;
+  --deep-rgb: 236, 234, 229; --surf-rgb: 246, 245, 241; --surf2-rgb: 226, 223, 216; --l-rgb: 60, 54, 46;
+  --field: rgba(248, 247, 244, 0.85); --well: rgba(232, 231, 227, 0.86); --well-head: rgba(222, 220, 214, 0.92); --sub: rgba(240, 239, 235, 0.6);
+  --row-key: rgba(248, 247, 244, 0.9); --row-root: rgba(205, 212, 226, 0.9); --row-root-2: rgba(232, 208, 214, 0.9);
+  --vline: rgba(60, 54, 46, 0.12); --vline-beat: rgba(60, 54, 46, 0.3); --hline: rgba(60, 54, 46, 0.1);
+  --key-black: #23262d; --track: rgba(60, 54, 46, 0.25);
+  --card-1: rgba(246, 245, 241, 0.75); --card-2: rgba(226, 223, 216, 0.75); --grid-bg: rgba(232, 231, 227, 0.86); --head-bg: rgba(222, 220, 214, 0.95); --mix-bg: rgba(246, 245, 241, 0.7);
+  --on-accent: #f3f1ec; --on-pad: #161c2a; --hdr: #2a3142; --playhead: #b0306e;
+  --side-1: #e6e3dc; --side-2: #d8d4cb;
+  --bg-grad: transparent; --grid-line: transparent; --sh: 20, 18, 14;
+  --grad-a: linear-gradient(180deg, #34425f, #1a2338);
+  --grad-m: linear-gradient(180deg, #c0447f, #8e2357);
+  --rust: linear-gradient(90deg, #6b3a1f, #a5643a 30%, #7a4526 55%, #b27445 80%, #6b3a1f);
+}
+.street-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #5d5850; }
+.street-img { --W: max(100vw, 100vh * 1.7917); --H: max(100vh, 100vw / 1.7917); position: absolute; top: 0; width: var(--W); height: var(--H);
+  left: clamp(calc(100vw - var(--W)), calc(50vw - var(--W) * 0.78), 0px); background: url('./assets/street-bg.webp') center / 100% 100% no-repeat; }
+.street-face { position: absolute; left: 64.68%; top: 3.906%; width: 27.616%; height: 61.198%; background: url('./assets/street-face.webp') center / 100% 100% no-repeat;
+  -webkit-mask-image: radial-gradient(ellipse 48% 50% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 48% 50% at 50% 50%, #000 62%, transparent 100%); }
+.street-glint { position: absolute; left: 75.3%; top: 43.9%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 2px, rgba(255, 255, 255, 0.85) 3px, rgba(200, 235, 255, 0.35) 7px, transparent 14px),
+    linear-gradient(90deg, transparent 46%, rgba(255, 255, 255, 0.95) 50%, transparent 54%) center / 100% 2px no-repeat,
+    linear-gradient(0deg, transparent 46%, rgba(255, 255, 255, 0.95) 50%, transparent 54%) center / 2px 100% no-repeat;
+  filter: drop-shadow(0 0 4px #fff); animation: glint 3.2s ease-in-out infinite; }
+@keyframes glint { 0%, 62%, 100% { transform: scale(0.25) rotate(0deg); opacity: 0.2; } 74% { transform: scale(1.15) rotate(45deg); opacity: 1; } 86% { transform: scale(0.5) rotate(90deg); opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .street-glint { animation: none; transform: scale(0.7); } }
+:where(html[data-theme='street']) .sidebar, :where(html[data-theme='street']) .main { position: relative; z-index: 1; }
+:where(html[data-theme='street']) body { background: #5d5850; }
+:where(html[data-theme='street']) .content { background: transparent; transition: opacity 0.3s; }
+:where(html[data-theme='street']) .sidebar { background: url('./assets/street-door.webp') center bottom / 100% auto no-repeat, url('./assets/street-metal.webp') center top / 100% auto repeat-y; border-right: 3px solid #8b8478; box-shadow: inset -2px 0 0 rgba(255, 255, 255, 0.5), 4px 0 14px rgba(0, 0, 0, 0.35); }
+:where(html[data-theme='street']) .sidebar ul { background: rgba(240, 238, 233, 0.82); border-radius: 6px; padding: 4px; box-shadow: inset 0 0 0 1px rgba(60, 54, 46, 0.2); }
+:where(html[data-theme='street']) .sidebar-foot { background: rgba(240, 238, 233, 0.85); border-radius: 6px; padding: 8px; color: var(--muted); }
+:where(html[data-theme='street']) .brand { background: rgba(240, 238, 233, 0.85); border-radius: 6px; padding: 8px; margin-bottom: 12px; }
+:where(html[data-theme='street']) .brand-mark { background: linear-gradient(180deg, #f4f2ed, #cfcac0); border-color: #8b8478; box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0, 0, 0, 0.3); color: var(--accent); }
+:where(html[data-theme='street']) .brand-text strong { text-shadow: none; }
+:where(html[data-theme='street']) .brand-text span { color: var(--accent-2); }
+:where(html[data-theme='street']) .nav-item:hover { background: rgba(31, 43, 68, 0.08); }
+:where(html[data-theme='street']) .nav-item.active { background: linear-gradient(180deg, #fbfaf7, #dcd8cf); border-color: #9a9286; box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0, 0, 0, 0.25); }
+:where(html[data-theme='street']) .nav-item.active::before { background: var(--rust); box-shadow: none; }
+:where(html[data-theme='street']) .nav-item.active .nav-icon { filter: none; }
+:where(html[data-theme='street']) .transport { background: linear-gradient(180deg, rgba(246, 244, 239, 0.55), rgba(220, 216, 207, 0.55)), url('./assets/street-top.webp') center / cover; border-bottom: 3px solid #8b8478; box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.6), 0 4px 14px rgba(0, 0, 0, 0.35); backdrop-filter: none; }
+:where(html[data-theme='street']) .t-btn, :where(html[data-theme='street']) .btn, :where(html[data-theme='street']) .mini, :where(html[data-theme='street']) .tool-btn, :where(html[data-theme='street']) .mix-btn { background: linear-gradient(180deg, #faf9f6, #dedad2); border-color: #8f887c; color: var(--text); box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0, 0, 0, 0.3); }
+:where(html[data-theme='street']) .btn.primary, :where(html[data-theme='street']) .tool-btn.on, :where(html[data-theme='street']) .t-btn.play.on, :where(html[data-theme='street']) .t-btn.on { background: var(--grad-a); color: var(--on-accent); border-color: #0d1322; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 4px rgba(0, 0, 0, 0.35); }
+:where(html[data-theme='street']) .btn.surprise { background: var(--grad-m); color: #fff; border-color: #5e1438; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 4px rgba(0, 0, 0, 0.35); }
+:where(html[data-theme='street']) .btn.surprise::after { display: none; }
+:where(html[data-theme='street']) .t-btn.play { color: var(--accent); }
+:where(html[data-theme='street']) .mix-btn.on.has { background: linear-gradient(180deg, #34425f, #1a2338); color: #f3f1ec; border-color: #0d1322; }
+:where(html[data-theme='street']) .t-pos, :where(html[data-theme='street']) .t-field { background: rgba(34, 38, 46, 0.82); border-color: #0d1322; color: #e8e6e1; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5); }
+:where(html[data-theme='street']) .t-field input, :where(html[data-theme='street']) .t-field select { color: #e8e6e1; }
+:where(html[data-theme='street']) .t-field span { color: #a8a397; }
+/* Frosted glass panels: light blur so the photo (and Eric) show through */
+:where(html[data-theme='street']) .panel, :where(html[data-theme='street']) .module-bar, :where(html[data-theme='street']) .version-strip, :where(html[data-theme='street']) .instrument-picker, :where(html[data-theme='street']) .hero, :where(html[data-theme='street']) .tool-card, :where(html[data-theme='street']) .session-strip > div {
+  background: linear-gradient(180deg, rgba(250, 249, 246, 0.5), rgba(232, 230, 225, 0.4)); border: 1px solid rgba(255, 255, 255, 0.65); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 20px rgba(0, 0, 0, 0.25); backdrop-filter: blur(3px) saturate(1.05); -webkit-backdrop-filter: blur(3px) saturate(1.05); }
+:where(html[data-theme='street']) .panel::after { background: none; }
+/* Rusted white metal for the control columns (like the mockup's Generator panel) */
+:where(html[data-theme='street']) .controls-panel { background: linear-gradient(rgba(246, 245, 241, 0.72), rgba(238, 236, 231, 0.72)), url('./assets/street-metal.webp') center / cover; border: 14px solid transparent; border-image: url('./assets/street-frame.webp') 26 / 12px stretch; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); backdrop-filter: none; padding: 6px 8px; }
+:where(html[data-theme='street']) .page-head h1 { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 18px rgba(255, 255, 255, 0.55); }
+:where(html[data-theme='street']) .page-head .sub { color: #1d2433; text-shadow: 0 0 8px rgba(255, 255, 255, 0.9); }
+:where(html[data-theme='street']) .page-head::before { display: none; }
+:where(html[data-theme='street']) .hero h1 { background-image: linear-gradient(90deg, #161c2a, #1f2b44 55%, #8a4b2a); }
+:where(html[data-theme='street']) .seg { background: rgba(222, 219, 212, 0.75); }
+:where(html[data-theme='street']) .seg button.on { background: linear-gradient(180deg, #fbfaf7, #dcd8cf); color: var(--text); text-shadow: none; box-shadow: inset 0 0 0 1px #6f685d, 0 1px 2px rgba(0, 0, 0, 0.25); }
+:where(html[data-theme='street']) .ctl-value, :where(html[data-theme='street']) .layer-name, :where(html[data-theme='street']) .pad-name { text-shadow: none; }
+:where(html[data-theme='street']) input[type='range'] { height: 6px; background: var(--rust); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5); }
+:where(html[data-theme='street']) input[type='range']::-webkit-slider-thumb { background: radial-gradient(circle at 40% 35%, #fff, #c9c4ba 60%, #8b8478); border: 1px solid #5f594f; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+:where(html[data-theme='street']) .ctl select, :where(html[data-theme='street']) .inline select, :where(html[data-theme='street']) .layer-tab select, :where(html[data-theme='street']) .text-in, :where(html[data-theme='street']) .song-sec select { background: linear-gradient(180deg, #fbfaf7, #e4e0d8); border-color: #8f887c; }
+:where(html[data-theme='street']) .layer-tab { background: rgba(244, 243, 239, 0.55); backdrop-filter: blur(3px); }
+:where(html[data-theme='street']) .pr-note { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 1px 3px rgba(0, 0, 0, 0.35); }
+:where(html[data-theme='street']) .pad { background: linear-gradient(160deg, rgba(250, 249, 246, 0.8), color-mix(in srgb, var(--pc) 22%, rgba(225, 222, 215, 0.8))); border: 1px solid #8f887c; box-shadow: inset 0 1px 0 #fff, inset 0 -3px 0 color-mix(in srgb, var(--pc) 55%, transparent), 0 3px 8px rgba(0, 0, 0, 0.3); }
+:where(html[data-theme='street']) .pad.lit, :where(html[data-theme='street']) .pad:active { background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 55%, #fff), color-mix(in srgb, var(--pc) 75%, #222)); box-shadow: 0 0 22px var(--pc); }
+:where(html[data-theme='street']) .cell { background: rgba(240, 238, 233, 0.85); border-color: rgba(60, 54, 46, 0.3); }
+:where(html[data-theme='street']) .cell.odd { background: rgba(222, 219, 212, 0.88); }
+:where(html[data-theme='street']) .cell.rolled { background: color-mix(in srgb, var(--pc) 20%, #f4f2ed); }
+:where(html[data-theme='street']) .modal-back { background: rgba(20, 18, 14, 0.45); }
+:where(html[data-theme='street']) .skin-pop, :where(html[data-theme='street']) .modal { background: #efede8; }
+html.peek .content, html.peek .sidebar > *:not(.brand) { opacity: 0.04; }
+html.peek .content { pointer-events: none; }

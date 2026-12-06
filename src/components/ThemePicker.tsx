@@ -77,3 +77,47 @@ export function ThemeButton() {
     </div>
   );
 }
+
+/** Street skin: the photo behind the whole app, with a sparkle on the grill. */
+export function StreetBackdrop() {
+  const theme = useStore((s) => s.settings.theme);
+  if (theme !== 'street') return null;
+  return (
+    <div className="street-bg" aria-hidden>
+      <div className="street-img">
+        <span className="street-face" />
+        <i className="street-glint" />
+      </div>
+    </div>
+  );
+}
+
+/** Street skin: fade the tools away for a moment to see the whole picture. */
+export function PeekButton() {
+  const theme = useStore((s) => s.settings.theme);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    document.documentElement.classList.toggle('peek', on);
+    if (!on) return;
+    const back = (e: PointerEvent) => {
+      if (!(e.target as Element).closest?.('.peek-btn')) setOn(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOn(false);
+    window.addEventListener('pointerdown', back);
+    window.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('pointerdown', back);
+      window.removeEventListener('keydown', esc);
+      document.documentElement.classList.remove('peek');
+    };
+  }, [on]);
+  if (theme !== 'street') return null;
+  return (
+    <button className={`t-btn sm peek-btn ${on ? 'on' : ''}`} onClick={() => setOn(!on)} title={on ? 'Bring the tools back' : 'Show the whole picture (click anywhere to come back)'} aria-pressed={on}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    </button>
+  );
+}

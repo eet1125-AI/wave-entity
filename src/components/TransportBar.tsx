@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { engine } from '../audio/engine';
 import { Icon } from './Icons';
 import { ExportAudio } from './ExportAudio';
-import { ThemeButton } from './ThemePicker';
+import { PeekButton, ThemeButton } from './ThemePicker';
 import { NOTE_NAMES, SCALES, TIME_SIGNATURES } from '../music/theory';
 
 export function usePlaying() {
@@ -180,6 +180,7 @@ export function TransportBar() {
       )}
       <ExportAudio />
       <ThemeButton />
+      <PeekButton />
 
       <div className="t-group master">
         <span className="t-icon">

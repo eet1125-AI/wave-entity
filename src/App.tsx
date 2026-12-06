@@ -17,6 +17,7 @@ import { SoundLab } from './pages/SoundLab';
 import { Mutation } from './pages/Mutation';
 import { APP_NAME } from './config';
 import { applyTheme } from './themes';
+import { StreetBackdrop } from './components/ThemePicker';
 
 /** Keeps the shared audio engine in step with global state. */
 function useEngineSync() {
@@ -131,6 +132,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <StreetBackdrop />
       <Sidebar />
       <div className="main">
         <TransportBar />
