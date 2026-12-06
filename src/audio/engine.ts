@@ -73,6 +73,13 @@ class AudioEngine {
     return k;
   }
 
+  /** Play one drum at an exact audio time (note repeat). */
+  drumAt(kit: DrumKitId, id: DrumId, velocity: number, time: number, rowDb: Partial<Record<DrumId, number>> = {}) {
+    const k = this.getKit('drum-preview', kit);
+    k.setRowDb(rowDb);
+    k.hit(id, time, velocity);
+  }
+
   /** Play one drum now (pads, row names). */
   async previewDrum(kit: DrumKitId, id: DrumId, velocity = 0.9, rowDb: Partial<Record<DrumId, number>> = {}) {
     await this.start();

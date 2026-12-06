@@ -32,7 +32,7 @@ npm run lint    # oxlint
 ## Roadmap
 - All four steps are done. Step 4 added: Structured melody mode (`src/music/structured.ts`), My Projects (IndexedDB in `src/state/projects.ts`, autosave in `src/state/autosave.ts`), mixer, song arrangement (`src/music/song.ts`, song mode in `src/state/session.ts`), Serum 2 export (`src/export/serum.ts`) with a Web MIDI CC fallback, and the neon theme (end of `src/index.css`).
 - Undo is automatic: a store subscriber at the bottom of `src/state/store.ts` snapshots the music before each change (bursts merged). Don't push to `undoStack` by hand. Versions (`takes`) come from `addTake` calls after Generate/Variation and show in `components/VersionStrip.tsx`.
-- Drum Machine: patterns in `src/music/drums.ts` (pure), synthesized kit in `src/audio/drums.ts` (all nodes built in the constructor so it works offline). The drum track is a PlaybackTrack with `drums` set; MIDI drum tracks use channel 10.
+- Drum Machine: patterns in `src/music/drums.ts` (pure), synthesized kit in `src/audio/drums.ts` (all nodes built in the constructor so it works offline). The drum track is a PlaybackTrack with `drums` set; MIDI drum tracks use channel 10. Rolls: `roll` = hits per 16th (1,2,3,4,6), optional `ramp` (fade) per step; note repeat schedules on the Transport via `engine.drumAt`.
 - Gotchas: Tone's `.mute` is undone by a later `volume.rampTo`, so the engine skips scheduling muted tracks. PatchSynth nodes must use their own context (offline render). The `.SerumPreset` format is unofficial: header + CBOR + zstd raw blocks, built from an MIT Init template.
 
 ## Credits and licensing

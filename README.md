@@ -71,7 +71,9 @@ Coming next: multi-track projects, full-song MIDI / WAV export and Serum setting
 ### Drum Machine
 - **Pads**: eight big pads (kick, snare, clap, rim, closed hat, open hat, perc, crash). Tap them or use the keyboard: A S D F for the bottom row, Q W E R for the top. Hold Shift for a loud hit.
 - **Record**: press Record and play the pads while the beat loops. Your hits land in the grid, snapped to 16th notes.
-- **Step grid**: click a box to add a hit, click again to remove it, drag to paint. Tools for Accent, Ghost (quiet) and hi-hat rolls (×2, triplet, ×4). Right-click a box to cycle a roll. Each drum has Mute, Solo, its own volume and a Fill menu (every beat, every 8th…).
+- **Note repeat**: turn it on, pick a speed (1/8, 1/16, 1/32, 1/32T, 1/64) and hold a pad or its key: it keeps hitting in time with the beat, like the note repeat button on an MPC. With Record on, the roll is written into the grid.
+- **Step grid**: click a box to add a hit, click again to remove it, drag to paint. Accent and Ghost (quiet) tools. Each drum has Mute, Solo, its own volume and a Fill menu (every beat, every 8th…).
+- **Rolls you can see** (the fast trap hi-hat rolls): pick **Roll ↕**, press a box and drag up for faster (2, 3, 4 or 6 hits in one step) or down for slower; each hit appears inside the box as a little bar. **Fade in ↗** / **Fade out ↘** make a roll get louder or quieter. The **Rolls lane** under the grid shows the roll on every step for one drum: drag a bar up or down, and tap the arrow under it to change the fade. Right-click still cycles a roll.
 - **Styles and kits**: Trap, Trap bounce, Drill, Boom bap, Lo-fi, Dark half-time and Four on the floor grooves; Trap, Boom bap, Drill and Dark/Lo-fi drum kits. **Generate beat** makes a new beat in the chosen style. Swing, 1/2/4 bars.
 - Works like the other tools: Play/Mute/Solo/Clear, Undo, Versions, the DRM button in the top bar, the song arranger, the mixer, WAV export, and **Download drum MIDI** (General MIDI drums on channel 10, ready for Impact XT).
 

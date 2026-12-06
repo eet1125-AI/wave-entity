@@ -96,3 +96,21 @@ describe('drums', () => {
     expect(four.vel.snare.slice(48)).toEqual(one.vel.snare);
   });
 });
+
+import { rollShape } from '../music/drums';
+describe('roll fades', () => {
+  it('fade in rises, fade out falls, and the notes follow', () => {
+    const up = rollShape(4, 1);
+    const down = rollShape(4, -1);
+    expect(up[3]).toBeGreaterThan(up[0]);
+    expect(down[3]).toBeLessThan(down[0]);
+    const pat = presetPattern('trap', 1);
+    pat.vel.rim = pat.vel.rim.map(() => 0);
+    pat.vel.rim[2] = 1;
+    pat.roll.rim[2] = 6;
+    pat.ramp = { ...(pat.ramp ?? {}), rim: pat.vel.rim.map((_, i) => (i === 2 ? 1 : 0)) } as never;
+    const rims = patternToNotes(pat).filter((n) => n.pitch === 37);
+    expect(rims.length).toBe(6);
+    expect(rims[5].velocity).toBeGreaterThan(rims[0].velocity);
+  });
+});

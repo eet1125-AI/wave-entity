@@ -34,15 +34,38 @@ export interface DrumPattern {
   bars: number;
   /** Velocity per step, 0 = off. */
   vel: Rows;
-  /** Hits per step: 1 normal, 2 = 32nds, 3 = triplet roll, 4 = 64ths. */
+  /** Hits per step: 1 normal, 2 = 32nds, 3 = 32nd triplets, 4 = 64ths, 6 = 64th triplets. */
   roll: Rows;
+  /** Roll volume shape per step: 0 even, 1 fade in (gets louder), -1 fade out. */
+  ramp?: Rows;
+}
+
+/** Roll speeds you can put on one 16th step. */
+export const ROLL_RATES: { hits: number; label: string; name: string }[] = [
+  { hits: 1, label: '1', name: 'No roll' },
+  { hits: 2, label: '2', name: '1/32 (2 hits)' },
+  { hits: 3, label: '3', name: '1/32 triplet (3 hits)' },
+  { hits: 4, label: '4', name: '1/64 (4 hits)' },
+  { hits: 6, label: '6', name: '1/64 triplet (6 hits)' },
+];
+export const ROLL_STEPS = ROLL_RATES.map((r) => r.hits);
+
+/** Loudness of each hit in a roll, 0..1 relative to the step's velocity. */
+export function rollShape(hits: number, ramp: number): number[] {
+  if (hits <= 1) return [1];
+  return Array.from({ length: hits }, (_, k) => {
+    const x = k / (hits - 1);
+    if (ramp > 0) return 0.4 + 0.6 * x;
+    if (ramp < 0) return 1 - 0.6 * x;
+    return k === 0 ? 1 : 0.62 + (0.3 * k) / hits;
+  });
 }
 
 export const emptyRows = (n: number, fill = 0): Rows => Object.fromEntries(DRUM_IDS.map((id) => [id, Array(n).fill(fill)])) as Rows;
 
 export function emptyPattern(bars = 2, stepsPerBar = 16): DrumPattern {
   const n = bars * stepsPerBar;
-  return { stepsPerBar, bars, vel: emptyRows(n), roll: emptyRows(n, 1) };
+  return { stepsPerBar, bars, vel: emptyRows(n), roll: emptyRows(n, 1), ramp: emptyRows(n) };
 }
 
 /** Change the length, repeating the existing bars to fill new ones. */
@@ -55,6 +78,7 @@ export function resizePattern(p: DrumPattern, bars: number, stepsPerBar = p.step
     bars,
     vel: Object.fromEntries(DRUM_IDS.map((id) => [id, fit(p.vel[id] ?? [], 0)])) as Rows,
     roll: Object.fromEntries(DRUM_IDS.map((id) => [id, fit(p.roll[id] ?? [], 1)])) as Rows,
+    ramp: Object.fromEntries(DRUM_IDS.map((id) => [id, fit(p.ramp?.[id] ?? [], 0)])) as Rows,
   };
 }
 
@@ -71,10 +95,10 @@ export function patternToNotes(p: DrumPattern, swing = 0, rows: DrumId[] = DRUM_
       const v = vel[i] ?? 0;
       if (v <= 0) continue;
       const base = i * step + (i % 2 === 1 ? step * 0.33 * swing : 0);
-      const r = Math.max(1, Math.min(4, roll[i] ?? 1));
+      const r = Math.max(1, Math.min(8, roll[i] ?? 1));
+      const shape = rollShape(r, p.ramp?.[d.id]?.[i] ?? 0);
       for (let k = 0; k < r; k++) {
-        // Rolls fade slightly then push up into the next hit, like a hand-played roll.
-        const rv = r > 1 ? v * (k === 0 ? 1 : 0.62 + (0.3 * k) / r) : v;
+        const rv = v * shape[k];
         out.push({ id: uid(), pitch: d.gm, start: base + (k * step) / r, duration: Math.min(step / r, 0.2) * 0.9, velocity: Math.min(1, rv) });
       }
     }
