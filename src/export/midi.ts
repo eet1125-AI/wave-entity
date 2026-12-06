@@ -15,6 +15,8 @@ export interface MidiTrackSpec {
    * which is how mono/legato synths and samplers (e.g. Studio One's Sample One) trigger glide.
    */
   legatoSlides?: boolean;
+  /** Drum track: written on MIDI channel 10 with GM drum notes. */
+  drums?: boolean;
 }
 
 /** Overlap used to signal a slide in MIDI (1/16 of a beat). */
@@ -50,8 +52,11 @@ export function buildMidi(tracks: MidiTrackSpec[], opts: MidiExportOptions): Uin
   for (const t of tracks) {
     const track = midi.addTrack();
     track.name = t.name;
-    track.channel = channel;
-    channel = channel === 8 ? 10 : (channel + 1) % 16; // skip channel 10 (drums)
+    if (t.drums) track.channel = 9;
+    else {
+      track.channel = channel;
+      channel = channel === 8 ? 10 : (channel + 1) % 16; // skip channel 10 (drums)
+    }
     if (t.program !== undefined) track.instrument.number = t.program;
     const sorted = [...t.notes].sort((a, b) => a.start - b.start);
     sorted.forEach((n, i) => {

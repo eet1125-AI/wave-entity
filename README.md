@@ -68,9 +68,16 @@ Coming next: multi-track projects, full-song MIDI / WAV export and Serum setting
 - **Note pool**: narrow the notes to minor pentatonic, harmonic minor, phrygian or major pentatonic (always kept in key).
 - **Chaos** blends back toward the free/random generator. **Humanize** adds small timing and velocity drift.
 
+### Drum Machine
+- **Pads**: eight big pads (kick, snare, clap, rim, closed hat, open hat, perc, crash). Tap them or use the keyboard: A S D F for the bottom row, Q W E R for the top. Hold Shift for a loud hit.
+- **Record**: press Record and play the pads while the beat loops. Your hits land in the grid, snapped to 16th notes.
+- **Step grid**: click a box to add a hit, click again to remove it, drag to paint. Tools for Accent, Ghost (quiet) and hi-hat rolls (×2, triplet, ×4). Right-click a box to cycle a roll. Each drum has Mute, Solo, its own volume and a Fill menu (every beat, every 8th…).
+- **Styles and kits**: Trap, Trap bounce, Drill, Boom bap, Lo-fi, Dark half-time and Four on the floor grooves; Trap, Boom bap, Drill and Dark/Lo-fi drum kits. **Generate beat** makes a new beat in the chosen style. Swing, 1/2/4 bars.
+- Works like the other tools: Play/Mute/Solo/Clear, Undo, Versions, the DRM button in the top bar, the song arranger, the mixer, WAV export, and **Download drum MIDI** (General MIDI drums on channel 10, ready for Impact XT).
+
 ### Undo and versions
 - **Undo / Redo** buttons sit next to Play in the top bar (or Ctrl+Z / Ctrl+Shift+Z). They work across every tool: melody, chords, bass, 808, mutation, key changes and the song arrangement. Hover to see what will be undone. Quick bursts of edits (dragging a note) count as one step, and up to 100 steps are kept.
-- **Versions** strip under Melody Roulette, Chord Explorer and 808 Lab: every Generate, Variation or Surprise is kept (the last 10), each with a tiny picture of its notes. Click one to jump back to it while the beat keeps playing, so you can flip between ideas. Press ★ to keep a version for good, or **+ Save version** to keep your own edits. Versions survive closing the browser.
+- **Versions** strip under Melody Roulette, Chord Explorer, 808 Lab and Drum Machine: every Generate, Variation or Surprise is kept (the last 10), each with a tiny picture of its notes. Click one to jump back to it while the beat keeps playing, so you can flip between ideas. Press ★ to keep a version for good, ✎ to rename it, or **+ Save version** to keep your own edits. Versions survive closing the browser.
 
 ### My Projects
 - Save the whole session as a project in your browser (IndexedDB). Open, rename, duplicate and delete projects. The open project saves itself automatically (Ctrl+S saves right away).

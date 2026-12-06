@@ -2,6 +2,8 @@ import * as Tone from 'tone';
 import type { Note } from '../music/types';
 import { type PlayableInstrument, type VoiceId, getCustomPatch, getVoice } from './voices';
 import { Bass808, type Sound808 } from './bass808';
+import { DrumKit } from './drums';
+import type { DrumId, DrumKitId } from '../music/drums';
 
 export interface PlaybackTrack {
   id: string;
@@ -13,6 +15,8 @@ export interface PlaybackTrack {
   lengthBeats?: number;
   /** If set, the track plays on the 808 engine instead of a synth voice. */
   sound808?: Sound808;
+  /** If set, the track plays on the drum kit (notes use GM drum pitches). */
+  drums?: { kit: DrumKitId; rowDb: Partial<Record<DrumId, number>> };
 }
 
 interface LiveVoice {
@@ -57,6 +61,25 @@ class AudioEngine {
   private clickId: number | null = null;
   private voices = new Map<string, LiveVoice>();
   private basses = new Map<string, Bass808>();
+  private kits = new Map<string, DrumKit>();
+
+  private getKit(id: string, kit: DrumKitId): DrumKit {
+    let k = this.kits.get(id);
+    if (!k) {
+      k = new DrumKit(kit);
+      k.output.connect(this.master);
+      this.kits.set(id, k);
+    } else k.setKit(kit);
+    return k;
+  }
+
+  /** Play one drum now (pads, row names). */
+  async previewDrum(kit: DrumKitId, id: DrumId, velocity = 0.9, rowDb: Partial<Record<DrumId, number>> = {}) {
+    await this.start();
+    const k = this.getKit('drum-preview', kit);
+    k.setRowDb(rowDb);
+    k.hit(id, Tone.now() + 0.005, velocity);
+  }
   private parts: Tone.Part[] = [];
   private listeners = new Set<Listener>();
   private metronomeOn = false;
@@ -218,7 +241,13 @@ class AudioEngine {
         const hold = !!next?.slide && n.start + n.duration >= next.start - 1e-3;
         return { time: `${Math.round(n.start * t.PPQ)}i`, note: n, hold };
       });
-      if (track.sound808) {
+      if (track.drums) {
+        const kit = this.getKit(track.id, track.drums.kit);
+        kit.setRowDb(track.drums.rowDb);
+        kit.output.volume.rampTo(track.volumeDb, 0.05);
+        if (track.muted) continue;
+        part = new Tone.Part((time, ev) => kit.play(time, ev.note.pitch, ev.note.velocity), events);
+      } else if (track.sound808) {
         const bass = this.getBass(track.id, track.sound808);
         // Note: Tone's .mute is undone by any later volume ramp, so muted tracks are
         // silenced by not scheduling their notes at all (and cutting held notes).

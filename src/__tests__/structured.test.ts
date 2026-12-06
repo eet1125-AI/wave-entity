@@ -65,3 +65,34 @@ describe('structured melodies', () => {
   });
 
 });
+
+import { DRUM_PRESETS, generateBeat, patternToNotes, presetPattern, resizePattern } from '../music/drums';
+describe('drums', () => {
+  it('presets turn into GM drum notes inside the loop', () => {
+    for (const p of DRUM_PRESETS) {
+      const pat = presetPattern(p.id, 2);
+      const notes = patternToNotes(pat, p.swing);
+      expect(notes.length).toBeGreaterThan(8);
+      for (const n of notes) {
+        expect([36, 37, 38, 39, 42, 45, 46, 49]).toContain(n.pitch);
+        expect(n.start).toBeGreaterThanOrEqual(0);
+        expect(n.start).toBeLessThan(8);
+      }
+    }
+  });
+  it('a triplet roll gives three hits in one 16th', () => {
+    const pat = presetPattern('trap', 1);
+    pat.vel.crash = pat.vel.crash.map(() => 0);
+    pat.vel.crash[0] = 1;
+    pat.roll.crash[0] = 3;
+    const crashes = patternToNotes(pat).filter((n) => n.pitch === 49);
+    expect(crashes.map((n) => +n.start.toFixed(3))).toEqual([0, 0.083, 0.167]);
+  });
+  it('generate keeps the downbeat kick and resize repeats bars', () => {
+    for (let seed = 1; seed < 20; seed++) expect(generateBeat('trap', 2, 0.7, seed).pattern.vel.kick[0]).toBeGreaterThan(0);
+    const one = presetPattern('boombap', 1);
+    const four = resizePattern(one, 4);
+    expect(four.vel.kick.length).toBe(64);
+    expect(four.vel.snare.slice(48)).toEqual(one.vel.snare);
+  });
+});

@@ -1,7 +1,7 @@
 import type { Note } from './types';
 import { uid } from './types';
 
-export type SongPartKey = 'melody' | 'counter' | 'answer' | 'chords' | 'bass' | 'b808';
+export type SongPartKey = 'melody' | 'counter' | 'answer' | 'chords' | 'bass' | 'b808' | 'drums';
 export const SONG_PARTS: { key: SongPartKey; label: string }[] = [
   { key: 'melody', label: 'Melody' },
   { key: 'counter', label: 'Counter' },
@@ -9,6 +9,7 @@ export const SONG_PARTS: { key: SongPartKey; label: string }[] = [
   { key: 'chords', label: 'Chords' },
   { key: 'bass', label: 'Bass' },
   { key: 'b808', label: '808' },
+  { key: 'drums', label: 'Drums' },
 ];
 
 export interface SongSection {
@@ -29,9 +30,9 @@ const sec = (name: string, repeats: number, on: SongPartKey[]): SongSection => (
 export function defaultSong(): SongSection[] {
   return [
     sec('Intro', 1, ['melody', 'chords']),
-    sec('Hook', 2, ['melody', 'counter', 'chords', 'bass', 'b808']),
-    sec('Verse', 2, ['chords', 'b808', 'answer']),
-    sec('Hook', 2, ['melody', 'counter', 'chords', 'bass', 'b808']),
+    sec('Hook', 2, ['melody', 'counter', 'chords', 'bass', 'b808', 'drums']),
+    sec('Verse', 2, ['chords', 'b808', 'answer', 'drums']),
+    sec('Hook', 2, ['melody', 'counter', 'chords', 'bass', 'b808', 'drums']),
     sec('Outro', 1, ['melody', 'chords']),
   ];
 }
@@ -45,7 +46,9 @@ export function tilePart(notes: Note[], partLen: number, sections: SongSection[]
   const len = Math.max(0.25, partLen);
   for (const s of sections) {
     const secLen = loopBeats * Math.max(1, s.repeats);
-    if (s.parts[key] && notes.length) {
+    // Songs saved before drums existed: drums follow the 808.
+    const on = s.parts[key] ?? (key === 'drums' ? s.parts.b808 : false);
+    if (on && notes.length) {
       for (let off = 0; off < secLen - 1e-6; off += len) {
         for (const n of notes) {
           if (n.start >= len - 1e-6 || off + n.start >= secLen - 1e-6) continue;

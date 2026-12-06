@@ -3,6 +3,7 @@ import type { Note } from '../music/types';
 import type { PlaybackTrack } from './engine';
 import { getVoice } from './voices';
 import { Bass808 } from './bass808';
+import { DrumKit } from './drums';
 import { PatchSynth, type SynthPatch } from './patch';
 import { type BitDepth, encodeWav, normalize, trimTail } from './wav';
 
@@ -52,6 +53,13 @@ export async function renderTracks(tracks: PlaybackTrack[], loopBeats: number, o
             const startBeat = n.start + rep * len;
             if (startBeat < loopBeats * opts.repeats - 1e-6) events.push({ time: startBeat * secPerBeat, note: n, hold });
           });
+        }
+        if (track.drums) {
+          const kit = new DrumKit(track.drums.kit, track.volumeDb);
+          kit.setRowDb(track.drums.rowDb);
+          kit.output.connect(master);
+          new Tone.Part((time, ev) => kit.play(time, ev.note.pitch, ev.note.velocity), events).start(0);
+          continue;
         }
         if (track.sound808) {
           const bass = new Bass808({ ...track.sound808, volume: track.sound808.volume + track.volumeDb });

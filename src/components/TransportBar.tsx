@@ -30,6 +30,7 @@ export function TransportBar() {
       chords: s.chords.progression.length > 0,
       bass: s.chords.bass.length > 0,
       b808: s.lab808.notes.length > 0,
+      drums: Object.values(s.drums.pattern.vel).some((r) => r.some((v) => v > 0)),
     })),
   );
   const meterRef = useRef<HTMLDivElement>(null);
@@ -157,6 +158,7 @@ export function TransportBar() {
             ['chords', 'CHD', mixHas.chords],
             ['bass', 'BASS', mixHas.bass],
             ['b808', '808', mixHas.b808],
+            ['drums', 'DRM', mixHas.drums],
           ] as const
         ).map(([k, label, has]) => (
           <button

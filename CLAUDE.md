@@ -12,7 +12,7 @@ Eric Taylor's browser-based music idea lab for hip-hop, trap, dark and cinematic
 - `src/music/`: theory, melody generator, chords, 808 patterns, mutations, MIDI import (no audio; pure and unit-tested).
 - `src/audio/`: engine, voices/instruments, 808 synth, patches, offline render, WAV writer.
 - `src/export/midi.ts`: Type 1 Standard MIDI at 480 PPQ.
-- `src/pages/`: one page per tool (MelodyRoulette, ChordExplorer, Lab808, SoundLab, Mutation, Projects, Settings). `src/sections.ts` lists the tools and the build step each arrives in.
+- `src/pages/`: one page per tool (MelodyRoulette, ChordExplorer, Lab808, DrumMachine, SoundLab, Mutation, Projects, Settings). `src/sections.ts` lists the tools and the build step each arrives in.
 - The app name lives only in `src/config.ts` (the PWA manifest reads it too).
 - Saved data lives in the browser (localStorage keys use `APP_SLUG`). Don't change storage keys or saved-data shapes without migrating old data, or his saved sounds and history disappear.
 
@@ -32,6 +32,7 @@ npm run lint    # oxlint
 ## Roadmap
 - All four steps are done. Step 4 added: Structured melody mode (`src/music/structured.ts`), My Projects (IndexedDB in `src/state/projects.ts`, autosave in `src/state/autosave.ts`), mixer, song arrangement (`src/music/song.ts`, song mode in `src/state/session.ts`), Serum 2 export (`src/export/serum.ts`) with a Web MIDI CC fallback, and the neon theme (end of `src/index.css`).
 - Undo is automatic: a store subscriber at the bottom of `src/state/store.ts` snapshots the music before each change (bursts merged). Don't push to `undoStack` by hand. Versions (`takes`) come from `addTake` calls after Generate/Variation and show in `components/VersionStrip.tsx`.
+- Drum Machine: patterns in `src/music/drums.ts` (pure), synthesized kit in `src/audio/drums.ts` (all nodes built in the constructor so it works offline). The drum track is a PlaybackTrack with `drums` set; MIDI drum tracks use channel 10.
 - Gotchas: Tone's `.mute` is undone by a later `volume.rampTo`, so the engine skips scheduling muted tracks. PatchSynth nodes must use their own context (offline render). The `.SerumPreset` format is unofficial: header + CBOR + zstd raw blocks, built from an MIT Init template.
 
 ## Credits and licensing

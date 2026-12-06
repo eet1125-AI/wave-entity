@@ -20,6 +20,9 @@ export const Icon = {
   chords: () => (
     <svg viewBox="0 0 24 24" {...P}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M8 4v10M12 4v10M16 4v10" /><path d="M8 14v6M12 14v6M16 14v6" /></svg>
   ),
+  drums: () => (
+    <svg viewBox="0 0 24 24" {...P}><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /><circle cx="17" cy="17" r="1.3" fill="currentColor" /></svg>
+  ),
   folder: () => (
     <svg viewBox="0 0 24 24" {...P}><path d="M3 6h6l2 2h10v11H3z" /></svg>
   ),

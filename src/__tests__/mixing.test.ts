@@ -10,8 +10,9 @@ function fakeState(over: Partial<AppState> = {}): AppState {
     roulette: { layers: { main: layer([n(60)]), counter: layer([]), variation: layer([]) }, lengthBeats: 16 },
     chords: { progression: [], rhythm: 'block', bass: [n(36)], voice: 'strings', bassVoice: 'subBass', volumeDb: 0, bassVolumeDb: 0 },
     lab808: { notes: [n(36)], lengthBeats: 8, sound: {} },
-    mix: { melody: true, chords: true, bass: true, b808: true },
+    mix: { melody: true, chords: true, bass: true, b808: true, drums: false },
     solo: [],
+    drums: { pattern: { stepsPerBar: 16, bars: 1, vel: {}, roll: {} }, kit: 'trap', swing: 0, volumeDb: 0, rowDb: {}, rowMute: {}, rowSolo: [] },
     mutation: { listen: 'off', withSession: false },
     ...over,
   } as unknown as AppState;
@@ -23,14 +24,14 @@ describe('mute and solo', () => {
     expect(muted(fakeState())).toMatchObject({ melody: false, chords: false, bass: false, b808: false });
   });
   it('mute silences only that part', () => {
-    expect(muted(fakeState({ mix: { melody: true, chords: false, bass: true, b808: true } }))).toMatchObject({ melody: false, chords: true, bass: false, b808: false });
+    expect(muted(fakeState({ mix: { melody: true, chords: false, bass: true, b808: true, drums: true } }))).toMatchObject({ melody: false, chords: true, bass: false, b808: false });
   });
   it('solo silences everything else, including all melody layers', () => {
     const m = muted(fakeState({ solo: ['b808'] }));
     expect(m).toMatchObject({ melody: true, counter: true, answer: true, chords: true, bass: true, b808: false });
   });
   it('several solos play together; mute still wins over solo', () => {
-    const m = muted(fakeState({ solo: ['melody', 'bass'], mix: { melody: true, chords: true, bass: false, b808: true } }));
+    const m = muted(fakeState({ solo: ['melody', 'bass'], mix: { melody: true, chords: true, bass: false, b808: true, drums: true } }));
     expect(m).toMatchObject({ melody: false, chords: true, bass: true, b808: true });
   });
   it('loop length ignores silent parts', () => {

@@ -87,6 +87,15 @@ function useRows(): Row[] {
       setVolume: (volume) => s.set808Sound({ volume }),
       toggleMute: () => s.setMix({ b808: !s.mix.b808 }),
     },
+    {
+      key: 'drums',
+      label: 'Drums',
+      has: Object.values(s.drums.pattern.vel).some((r) => r.some((v) => v > 0)),
+      volume: s.drums.volumeDb,
+      muted: !s.mix.drums,
+      setVolume: (volumeDb) => s.setDrums({ volumeDb }),
+      toggleMute: () => s.setMix({ drums: !s.mix.drums }),
+    },
   ];
 }
 
@@ -104,8 +113,9 @@ function songMidiTracks(st: AppState): MidiTrackSpec[] {
     .map((p) => ({
       name: p.label,
       notes: p.track.notes,
-      program: p.key === 'b808' || p.key === 'bass' ? 38 : getVoice(voiceOf[p.key] ?? 'grandPiano').gmProgram,
+      program: p.key === 'drums' ? 0 : p.key === 'b808' || p.key === 'bass' ? 38 : getVoice(voiceOf[p.key] ?? 'grandPiano').gmProgram,
       legatoSlides: p.key === 'b808',
+      drums: p.key === 'drums',
     }));
 }
 
@@ -253,7 +263,7 @@ export function Projects() {
                   <div key={r.key} className={`mix-row ${r.has ? '' : 'empty'} ${r.muted || (s.solo.length && !soloed) ? 'silent' : ''}`}>
                     <span className={`chip-dot k-${r.key}`} />
                     <span className="mix-name">{r.label}</span>
-                    {r.voice && r.setVoice ? <InstrumentSelect value={r.voice} onChange={r.setVoice} /> : <span className="fine mix-voice">808 Lab sound</span>}
+                    {r.voice && r.setVoice ? <InstrumentSelect value={r.voice} onChange={r.setVoice} /> : <span className="fine mix-voice">{r.key === 'drums' ? 'Drum Machine kit' : '808 Lab sound'}</span>}
                     <input
                       type="range"
                       className="mix-vol"

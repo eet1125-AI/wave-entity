@@ -13,9 +13,10 @@ import { setCustomPatches } from '../audio/voices';
 import type { BitDepth } from '../audio/wav';
 import type { VoiceId } from '../audio/voices';
 import { defaultSong, type SongSection } from '../music/song';
+import { DRUM_IDS, emptyPattern, presetPattern, type DrumId, type DrumKitId, type DrumPattern } from '../music/drums';
 import { APP_SLUG } from '../config';
 
-export type SectionId = 'home' | 'roulette' | 'soundlab' | 'mutation' | 'lab808' | 'chords' | 'projects' | 'settings';
+export type SectionId = 'home' | 'roulette' | 'soundlab' | 'mutation' | 'lab808' | 'drums' | 'chords' | 'projects' | 'settings';
 
 export type LayerId = 'main' | 'counter' | 'variation';
 
@@ -80,6 +81,18 @@ export interface Lab808State {
   followChords: boolean;
 }
 
+export interface DrumsState {
+  pattern: DrumPattern;
+  kit: DrumKitId;
+  style: string;
+  swing: number;
+  busy: number;
+  volumeDb: number;
+  rowDb: Record<DrumId, number>;
+  rowMute: Record<DrumId, boolean>;
+  rowSolo: DrumId[];
+}
+
 export interface SoundLabState {
   patch: SynthPatch;
   userPatches: SynthPatch[];
@@ -122,6 +135,7 @@ export interface MixState {
   chords: boolean;
   bass: boolean;
   b808: boolean;
+  drums: boolean;
 }
 
 export interface SettingsState {
@@ -139,11 +153,12 @@ export interface Snapshot {
   roulette: { layers: Layers; lengthBeats: number };
   chords: Pick<ChordsState, 'progression' | 'bass' | 'rhythm' | 'voice' | 'bassVoice'>;
   lab808: Pick<Lab808State, 'notes' | 'lengthBeats' | 'sound'>;
+  drums: Pick<DrumsState, 'pattern' | 'kit' | 'swing'>;
   mutation: Pick<MutationState, 'original' | 'originalLength' | 'mutated' | 'mutatedLength' | 'steps' | 'source'>;
   song: SongSection[];
 }
 
-export type TakeModule = 'melody' | 'chords' | 'b808';
+export type TakeModule = 'melody' | 'chords' | 'b808' | 'drums';
 /** A saved version of one tool's idea, for the version strip. */
 export interface Take {
   id: string;
@@ -165,6 +180,7 @@ export interface AppState {
   roulette: RouletteState;
   chords: ChordsState;
   lab808: Lab808State;
+  drums: DrumsState;
   mix: MixState;
   /** Soloed parts (session only). When any are soloed, only those play. */
   solo: SoloKey[];
@@ -205,12 +221,14 @@ export interface AppState {
   restoreTake: (id: string) => void;
   togglePinTake: (id: string) => void;
   deleteTake: (id: string) => void;
+  renameTake: (id: string, label: string) => void;
   setSettings: (p: Partial<SettingsState>) => void;
   setChords: (p: Partial<ChordsState>) => void;
   setChordParams: (p: Partial<ChordParams>) => void;
   set808: (p: Partial<Lab808State>) => void;
   set808Params: (p: Partial<Pattern808Params>) => void;
   set808Sound: (p: Partial<Sound808>) => void;
+  setDrums: (p: Partial<DrumsState>) => void;
   setMix: (p: Partial<MixState>) => void;
   toggleSolo: (k: SoloKey) => void;
   setSong: (song: SongSection[]) => void;
@@ -273,7 +291,18 @@ const initialData = () => ({
     lengthBeats: DEFAULT_808_PARAMS.bars * 4,
     followChords: false,
   },
-  mix: { melody: true, chords: true, bass: true, b808: true },
+  drums: {
+    pattern: presetPattern('trap', 2),
+    kit: 'trap' as DrumKitId,
+    style: 'trap',
+    swing: 0,
+    busy: 0.5,
+    volumeDb: -2,
+    rowDb: Object.fromEntries(DRUM_IDS.map((id) => [id, 0])) as Record<DrumId, number>,
+    rowMute: Object.fromEntries(DRUM_IDS.map((id) => [id, false])) as Record<DrumId, boolean>,
+    rowSolo: [] as DrumId[],
+  },
+  mix: { melody: true, chords: true, bass: true, b808: true, drums: true },
   solo: [] as SoloKey[],
   song: defaultSong(),
   songMode: false,
@@ -322,6 +351,7 @@ function takeSnapshot(s: AppState, label: string): Snapshot {
     roulette: { layers: s.roulette.layers, lengthBeats: s.roulette.lengthBeats },
     chords: { progression, bass, rhythm, voice, bassVoice },
     lab808: { notes, lengthBeats, sound },
+    drums: { pattern: s.drums.pattern, kit: s.drums.kit, swing: s.drums.swing },
     mutation: { original, originalLength, mutated, mutatedLength, steps, source },
     song: s.song,
   };
@@ -334,6 +364,7 @@ function applySnapshot(s: AppState, snap: Snapshot): Partial<AppState> {
     roulette: { ...s.roulette, ...snap.roulette, params: { ...s.roulette.params, root: snap.root, scaleId: snap.scaleId } },
     chords: { ...s.chords, ...snap.chords },
     lab808: { ...s.lab808, ...snap.lab808 },
+    drums: { ...s.drums, ...(snap.drums ?? {}) },
     mutation: { ...s.mutation, ...snap.mutation },
     song: snap.song,
   };
@@ -341,6 +372,7 @@ function applySnapshot(s: AppState, snap: Snapshot): Partial<AppState> {
 
 function takeData(s: AppState, module: TakeModule): Record<string, unknown> {
   if (module === 'melody') return { layers: s.roulette.layers, lengthBeats: s.roulette.lengthBeats, params: s.roulette.params, root: s.root, scaleId: s.scaleId };
+  if (module === 'drums') return { pattern: s.drums.pattern, kit: s.drums.kit, swing: s.drums.swing, style: s.drums.style };
   if (module === 'chords') return { progression: s.chords.progression, bass: s.chords.bass, rhythm: s.chords.rhythm, params: s.chords.params };
   return { notes: s.lab808.notes, lengthBeats: s.lab808.lengthBeats, sound: s.lab808.sound, params: s.lab808.params };
 }
@@ -352,6 +384,7 @@ function changeLabel(a: AppState, b: AppState): string | null {
   if (a.chords.progression !== b.chords.progression || a.chords.rhythm !== b.chords.rhythm || a.chords.voice !== b.chords.voice) return 'Chords';
   if (a.chords.bass !== b.chords.bass || a.chords.bassVoice !== b.chords.bassVoice) return 'Bass';
   if (a.lab808.notes !== b.lab808.notes || a.lab808.lengthBeats !== b.lab808.lengthBeats || a.lab808.sound !== b.lab808.sound) return '808';
+  if (a.drums.pattern !== b.drums.pattern || a.drums.kit !== b.drums.kit || a.drums.swing !== b.drums.swing) return 'Drums';
   if (a.mutation.original !== b.mutation.original || a.mutation.mutated !== b.mutation.mutated) return 'Mutation';
   if (a.song !== b.song) return 'Song arrangement';
   return null;
@@ -448,16 +481,19 @@ export const useStore = create<AppState>()(
           if (!t) return {};
           const d = t.data as never as Record<string, never>;
           if (t.module === 'melody') return { root: d.root ?? s.root, scaleId: d.scaleId ?? s.scaleId, roulette: { ...s.roulette, layers: d.layers, lengthBeats: d.lengthBeats, params: d.params } };
+          if (t.module === 'drums') return { drums: { ...s.drums, pattern: d.pattern, kit: d.kit, swing: d.swing, style: d.style ?? s.drums.style } };
           if (t.module === 'chords') return { chords: { ...s.chords, progression: d.progression, bass: d.bass, rhythm: d.rhythm, params: d.params } };
           return { lab808: { ...s.lab808, notes: d.notes, lengthBeats: d.lengthBeats, sound: d.sound, params: d.params } };
         }),
       togglePinTake: (id) => set((s) => ({ takes: s.takes.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t)) })),
       deleteTake: (id) => set((s) => ({ takes: s.takes.filter((t) => t.id !== id) })),
+      renameTake: (id, label) => set((s) => ({ takes: s.takes.map((t) => (t.id === id && label.trim() ? { ...t, label: label.trim().slice(0, 60) } : t)) })),
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
       setChords: (p) => set((s) => ({ chords: { ...s.chords, ...p } })),
       setChordParams: (p) => set((s) => ({ chords: { ...s.chords, params: { ...s.chords.params, ...p } } })),
       set808: (p) => set((s) => ({ lab808: { ...s.lab808, ...p } })),
       set808Params: (p) => set((s) => ({ lab808: { ...s.lab808, params: { ...s.lab808.params, ...p } } })),
+      setDrums: (p) => set((s) => ({ drums: { ...s.drums, ...p } })),
       set808Sound: (p) => set((s) => ({ lab808: { ...s.lab808, sound: { ...s.lab808.sound, ...p } } })),
       setMix: (p) => set((s) => ({ mix: { ...s.mix, ...p } })),
       toggleSolo: (k) => set((s) => ({ solo: s.solo.includes(k) ? s.solo.filter((x) => x !== k) : [...s.solo, k] })),
@@ -478,6 +514,7 @@ export const useStore = create<AppState>()(
             roulette: { ...fresh.roulette, ...(data.roulette ?? {}), params: { ...fresh.roulette.params, ...(data.roulette?.params ?? {}) }, history: s.roulette.history },
             chords: { ...fresh.chords, ...(data.chords ?? {}), favorites: s.chords.favorites },
             lab808: { ...fresh.lab808, ...(data.lab808 ?? {}) },
+            drums: { ...fresh.drums, ...(data.drums ?? {}) },
             mix: { ...fresh.mix, ...(data.mix ?? {}) },
             song: data.song?.length ? data.song : defaultSong(),
             mutation: { ...fresh.mutation, ...(data.mutation ?? {}), listen: 'off' as const },
@@ -495,6 +532,7 @@ export const useStore = create<AppState>()(
             roulette: { ...fresh.roulette, params: s.roulette.params, history: s.roulette.history },
             chords: { ...fresh.chords, params: s.chords.params, favorites: s.chords.favorites },
             lab808: { ...fresh.lab808, params: s.lab808.params, sound: s.lab808.sound },
+            drums: { ...s.drums, pattern: emptyPattern(s.drums.pattern.bars, s.drums.pattern.stepsPerBar) },
             mix: fresh.mix,
             song: defaultSong(),
             mutation: fresh.mutation,
@@ -547,6 +585,7 @@ export const useStore = create<AppState>()(
             params: { ...current.lab808.params, ...(p.lab808?.params ?? {}) },
             sound: { ...current.lab808.sound, ...(p.lab808?.sound ?? {}) },
           },
+          drums: { ...current.drums, ...(p.drums ?? {}) },
           mix: { ...current.mix, ...(p.mix ?? {}) },
           song: p.song?.length ? p.song : current.song,
           soundLab: { ...current.soundLab, ...(p.soundLab ?? {}) },
@@ -567,6 +606,7 @@ export const useStore = create<AppState>()(
         roulette: s.roulette,
         chords: s.chords,
         lab808: s.lab808,
+        drums: s.drums,
         mix: s.mix,
         song: s.song,
         project: s.project,
@@ -596,6 +636,7 @@ export interface ProjectData {
   roulette: Omit<RouletteState, 'history'>;
   chords: Omit<ChordsState, 'favorites'>;
   lab808: Lab808State;
+  drums: DrumsState;
   mix: MixState;
   song: SongSection[];
   mutation: MutationState;
@@ -614,6 +655,7 @@ export function projectData(s: AppState): ProjectData {
     roulette,
     chords,
     lab808: s.lab808,
+    drums: s.drums,
     mix: s.mix,
     song: s.song,
     mutation: { ...s.mutation, listen: 'off' },

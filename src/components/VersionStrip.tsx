@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useStore, type TakeModule } from '../state/store';
 import { engine } from '../audio/engine';
 import type { Note } from '../music/types';
@@ -31,6 +32,13 @@ export function VersionStrip({ module, current, onSave }: { module: TakeModule; 
   const restore = useStore((s) => s.restoreTake);
   const pin = useStore((s) => s.togglePinTake);
   const del = useStore((s) => s.deleteTake);
+  const rename = useStore((s) => s.renameTake);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const finish = () => {
+    if (editing) rename(editing, draft);
+    setEditing(null);
+  };
   const total = takes.length;
   return (
     <div className="version-strip">
@@ -43,6 +51,21 @@ export function VersionStrip({ module, current, onSave }: { module: TakeModule; 
           const isCurrent = Object.values(t.data).includes(current);
           return (
             <div key={t.id} className={`vs-item ${isCurrent ? 'current' : ''} ${t.pinned ? 'pinned' : ''}`}>
+              {editing === t.id ? (
+                <input
+                  className="vs-edit"
+                  autoFocus
+                  value={draft}
+                  maxLength={60}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onBlur={finish}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') finish();
+                    if (e.key === 'Escape') setEditing(null);
+                  }}
+                  aria-label="Version name"
+                />
+              ) : (
               <button
                 className="vs-main"
                 onClick={async () => {
@@ -55,6 +78,18 @@ export function VersionStrip({ module, current, onSave }: { module: TakeModule; 
                 <Thumb notes={((t.data.layers as { main?: { notes: Note[] } } | undefined)?.main?.notes ?? (t.data.notes as Note[] | undefined) ?? [])} len={(t.data.lengthBeats as number | undefined) ?? 16} />
                 <span className="vs-label">{t.label}</span>
                 <small>{ago(t.createdAt)}</small>
+              </button>
+              )}
+              <button
+                className="vs-ren"
+                onClick={() => {
+                  setEditing(t.id);
+                  setDraft(t.label);
+                }}
+                title="Rename this version"
+                aria-label="Rename"
+              >
+                ✎
               </button>
               <button className={`vs-pin ${t.pinned ? 'on' : ''}`} onClick={() => pin(t.id)} title={t.pinned ? 'Unstar (may drop off after 10 newer ideas)' : 'Star to keep it for good'} aria-pressed={t.pinned}>
                 ★

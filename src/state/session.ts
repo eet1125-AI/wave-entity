@@ -2,9 +2,25 @@ import type { AppState } from './store';
 import type { PlaybackTrack } from '../audio/engine';
 import { chordsToNotes, progressionLength } from '../music/chords';
 import { songLength, tilePart, type SongPartKey } from '../music/song';
+import { DRUM_IDS, patternToNotes } from '../music/drums';
+
+/** The drum grid as a playable track (row mute/solo applied). */
+export function drumTrack(s: AppState): PlaybackTrack {
+  const d = s.drums;
+  const rows = DRUM_IDS.filter((id) => !d.rowMute[id] && (d.rowSolo.length === 0 || d.rowSolo.includes(id)));
+  return {
+    id: 'drums',
+    notes: patternToNotes(d.pattern, d.swing, rows),
+    voice: 'grandPiano',
+    volumeDb: d.volumeDb,
+    muted: !s.mix.drums,
+    lengthBeats: (d.pattern.bars * d.pattern.stepsPerBar) / 4,
+    drums: { kit: d.kit, rowDb: d.rowDb },
+  };
+}
 
 export interface SessionPart {
-  key: 'melody' | 'counter' | 'answer' | 'chords' | 'bass' | 'b808' | 'mutation';
+  key: 'melody' | 'counter' | 'answer' | 'chords' | 'bass' | 'b808' | 'drums' | 'mutation';
   label: string;
   track: PlaybackTrack;
 }
@@ -19,6 +35,7 @@ export function sessionParts(s: AppState): SessionPart[] {
     { key: 'answer', label: 'Answer', track: { id: 'roulette-variation', notes: layers.variation.notes, voice: layers.variation.voice, volumeDb: layers.variation.volumeDb, muted: layers.variation.muted || !s.mix.melody, lengthBeats } },
     { key: 'chords', label: 'Chords', track: { id: 'chords', notes: chordsToNotes(s.chords.progression, s.chords.rhythm), voice: s.chords.voice, volumeDb: s.chords.volumeDb, muted: !s.mix.chords, lengthBeats: chordLen } },
     { key: 'bass', label: 'Bass', track: { id: 'bass', notes: s.chords.bass, voice: s.chords.bassVoice, volumeDb: s.chords.bassVolumeDb, muted: !s.mix.bass, lengthBeats: chordLen } },
+    { key: 'drums', label: 'Drums', track: drumTrack(s) },
     { key: 'b808', label: '808', track: { id: '808', notes: s.lab808.notes, voice: 'subBass', volumeDb: 0, muted: !s.mix.b808, lengthBeats: s.lab808.lengthBeats, sound808: s.lab808.sound } },
   ];
   // Solo: when anything is soloed, everything else is silent. Soloing Melody keeps its layers.
