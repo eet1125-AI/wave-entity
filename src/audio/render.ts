@@ -80,6 +80,8 @@ export async function renderTracks(tracks: PlaybackTrack[], loopBeats: number, o
         rs.connect(reverb);
         ds.connect(delay);
         if (synth instanceof PatchSynth) waits.push(synth.ready);
+        // Sampled instruments: wait for their files so the render never comes out silent.
+        if (synth instanceof Tone.Sampler) waits.push(Tone.loaded());
         new Tone.Part((time, ev) => {
           const freq = Tone.Frequency(ev.note.pitch, 'midi').toFrequency();
           synth.triggerAttackRelease(freq, ev.note.duration * secPerBeat, time, ev.note.velocity);

@@ -31,8 +31,21 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,mp3}'],
+        // Only the default Grand Piano is stored on install. The other sampled instruments
+        // download the first time they're picked, then stay cached for offline use.
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}', 'samples/piano/*.mp3'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/samples/') && url.pathname.endsWith('.mp3'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'instrument-samples',
+              expiration: { maxEntries: 600 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
       },
     }),
   ],
