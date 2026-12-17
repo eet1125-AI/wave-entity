@@ -77,6 +77,15 @@ Coming next: multi-track projects, full-song MIDI / WAV export and Serum setting
 - **Styles and kits**: Trap, Trap bounce, Drill, Boom bap, Lo-fi, Dark half-time and Four on the floor grooves; Trap, Boom bap, Drill and Dark/Lo-fi drum kits. **Generate beat** makes a new beat in the chosen style. Swing, 1/2/4 bars.
 - Works like the other tools: Play/Mute/Solo/Clear, Undo, Versions, the DRM button in the top bar, the song arranger, the mixer, WAV export, and **Download drum MIDI** (General MIDI drums on channel 10, ready for Impact XT).
 
+### MIDI keyboard (play live)
+- **Plug in a USB-C, USB or Bluetooth MIDI keyboard or pad controller** and play the app's sounds live. Works in Chrome or Edge (Android tablets, Windows, Mac); Safari on iPhone/iPad can't use MIDI keyboards.
+- Press the **keyboard button** in the top bar (or Settings → MIDI keyboard), then **Connect keyboard** and say Allow. The button turns green when a keyboard is connected and flashes on every note. Plugging and unplugging works any time, no reload. The app reconnects by itself next time.
+- **Your keys play the page you're on**: Melody Roulette plays the selected layer's instrument (Grand Piano, synths, your own sounds), Chord Explorer the chord instrument, 808 Lab the 808 (play legato to glide), Sound Lab the sound you're designing, Mutation its instrument. Everywhere else the main melody instrument. The panel shows what your keys play right now.
+- **Drum pads**: on the Drum Machine every key plays a pad (lights it, records it with Record on, rolls with Note repeat). Pad controllers on MIDI channel 10 play drums on every page. Choose **Standard (GM)** notes (C1 kick, D1 snare, D#1 clap, F#1 hat, A#1 open hat, C#2 crash, same as the drum MIDI export) or **Pads in a row** (C1 up, in pad order).
+- **Low latency**: live notes start the instant the key arrives, skipping the 0.1 s scheduling delay the playback uses.
+- **Velocity** (how hard you play) is used, with a **Touch** setting: As played, Light touch, Heavy touch or Fixed. **Octave** shift, and the **sustain pedal** works.
+- **Rec keys** (Melody Roulette and 808 Lab): press it and play while the loop runs; your notes are added to the layer or 808 pattern, snapped to 1/16 (change **Record snap** in the MIDI menu). Undo takes it back.
+
 ### Undo and versions
 - **Undo / Redo** buttons sit next to Play in the top bar (or Ctrl+Z / Ctrl+Shift+Z). They work across every tool: melody, chords, bass, 808, mutation, key changes and the song arrangement. Hover to see what will be undone. Quick bursts of edits (dragging a note) count as one step, and up to 100 steps are kept.
 - **Versions** strip under Melody Roulette, Chord Explorer, 808 Lab and Drum Machine: every Generate, Variation or Surprise is kept (the last 10), each with a tiny picture of its notes. Click one to jump back to it while the beat keeps playing, so you can flip between ideas. Press ★ to keep a version for good, ✎ to rename it, or **+ Save version** to keep your own edits. Versions survive closing the browser.

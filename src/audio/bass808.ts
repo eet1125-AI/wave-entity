@@ -138,6 +138,15 @@ export class Bass808 {
     this.lastFreq = f;
   }
 
+  /** Let go of a held note (live keyboard), with the sound's own release. */
+  release(time: number) {
+    const g = this.amp.gain;
+    g.cancelScheduledValues(time);
+    g.setValueAtTime(g.getValueAtTime(time), time);
+    g.setTargetAtTime(0, time, Math.max(0.01, this.sound.release / 4));
+    this.lastEnd = time;
+  }
+
   stop() {
     const now = Tone.now();
     this.amp.gain.cancelScheduledValues(now);

@@ -18,6 +18,7 @@ import { Mutation } from './pages/Mutation';
 import { APP_NAME } from './config';
 import { applyTheme } from './themes';
 import { StreetBackdrop } from './components/ThemePicker';
+import { startLiveInput } from './audio/liveRouter';
 
 /** Keeps the shared audio engine in step with global state. */
 function useEngineSync() {
@@ -90,6 +91,7 @@ export default function App() {
   const section = useStore((s) => s.section);
   useEngineSync();
   useShortcuts();
+  useEffect(() => startLiveInput(), []);
   useEffect(() => {
     document.title = APP_NAME;
   }, []);

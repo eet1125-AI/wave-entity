@@ -13,7 +13,8 @@ import {
   type SynthPatch,
   randomPatch,
 } from '../audio/patch';
-import { engine } from '../audio/engine';
+import { engine, nowLive } from '../audio/engine';
+import { registerSynthHandler } from '../audio/liveRouter';
 import { renderPatch, wavBytes } from '../audio/render';
 import type { BitDepth } from '../audio/wav';
 import { Keyboard } from '../components/Keyboard';
@@ -67,6 +68,14 @@ export function SoundLab() {
     };
   }, []);
   useEffect(() => synthRef.current?.setPatch(patch), [patch]);
+  // A MIDI keyboard plays this synth while you're on this page.
+  useEffect(() => {
+    registerSynthHandler({
+      noteOn: (m, v) => synthRef.current?.noteOn(m, nowLive(), v),
+      noteOff: (m) => synthRef.current?.noteOff(m, nowLive()),
+    });
+    return () => registerSynthHandler(null);
+  }, []);
   useEffect(() => setNameDraft(patch.name), [patch.id, patch.name]);
 
   const set = (p: Partial<SynthPatch>) => s.setPatch({ ...patch, ...p });
@@ -393,9 +402,9 @@ export function SoundLab() {
           onOctave={(keyboardOctave) => s.setSoundLab({ keyboardOctave })}
           onNoteOn={async (m) => {
             await engine.start();
-            synthRef.current?.noteOn(m);
+            synthRef.current?.noteOn(m, nowLive());
           }}
-          onNoteOff={(m) => synthRef.current?.noteOff(m)}
+          onNoteOff={(m) => synthRef.current?.noteOff(m, nowLive())}
         />
       </div>
       {toast && <div className="toast">{toast}</div>}

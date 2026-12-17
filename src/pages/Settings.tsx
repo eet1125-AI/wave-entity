@@ -3,6 +3,7 @@ import { useStore } from '../state/store';
 import { Panel, Slider } from '../components/controls';
 import { APP_NAME } from '../config';
 import { ThemeGrid } from '../components/ThemePicker';
+import { MidiPanel } from '../components/MidiPanel';
 
 export function Settings() {
   const { settings, setSettings, resetAll } = useStore();
@@ -37,6 +38,10 @@ export function Settings() {
             onChange={(defaultVelocity) => setSettings({ defaultVelocity })}
             format={(v) => String(Math.round(v * 127))}
           />
+        </Panel>
+        <Panel title="MIDI keyboard">
+          <p className="fine">Play the instruments and drum pads from a USB or Bluetooth MIDI keyboard. The keys play whatever the page you’re on uses. Also in the keyboard button in the top bar.</p>
+          <MidiPanel />
         </Panel>
         <Panel title="Export">
           <label className="ctl select">
