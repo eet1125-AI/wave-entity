@@ -25,7 +25,10 @@ That's it. Use Chrome or Edge for the best sound.
   - Bars (1, 2, 4, 8, 16), note density, note length, octave range, rhythmic complexity, swing, randomness.
   - Moods: dark, aggressive, emotional, mysterious, uplifting, eerie, futuristic.
   - **Generate**, **New variation** (unlimited), and **Surprise Me**.
-  - **Instrument picker**: Grand Piano (real sampled piano, the default), Electric Piano, Dark Felt Piano, Dark Organ, Analog Synth, Supersaw, Aggro Saw Lead, Retro Square, Dark Bell, Trap Pluck, Strings, Cinematic Pad and Sub Bass. Pick one and you hear it right away.
+  - **Instrument picker**: 36 built-in sounds in six groups. Pick one and you hear it right away.
+    - Real recorded instruments: Grand Piano (the default), Tine Electric Piano, Vibraphone, Music Box, Celesta, Tubular Bells, Kalimba, Nylon Guitar, Harp, Pizzicato Strings, String Section, Choir Aahs, Voice Oohs, Flute, Brass Section and French Horns.
+    - Synths: Electric Piano, Lo-Fi Keys, Dark Felt Piano, Dark Organ, Analog Synth, Supersaw, Aggro Saw Lead, Hyper Lead, Synth Brass, Retro Square, Dark Bell, Trap Bell, Trap Pluck, Filter Pluck, Synth Strings, Cinematic Pad, Dark Pad, Haunted Pad, Sub Bass and Reese Bass.
+    - Recorded instruments (other than the piano) download the first time you pick them, so the app still opens fast. The button says "loading…" for a second or two, then they stay saved for offline use. Held notes on strings, choir, flute and brass last up to 7 seconds.
   - **Counter-melody** and **Answer variation** layers that complement the main melody, each with its own sound, volume and mute.
   - **Piano roll**: click to add, drag to move, drag the right edge to resize, double-click or right-click to delete, Shift-drag to select many, velocity lane, quantize, octave and semitone transpose, in-key step transpose, undo / redo.
   - **History** of every idea you generated, so you can always go back.
@@ -143,4 +146,5 @@ Every push to `main` builds and deploys to GitHub Pages through `.github/workflo
 ## Credits
 
 Grand Piano samples: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, licensed CC BY 3.0 (via the Tone.js audio repository).
+- Other recorded instruments (Tine Electric Piano, Vibraphone, Music Box, Celesta, Tubular Bells, Kalimba, Nylon Guitar, Harp, Pizzicato Strings, String Section, Choir Aahs, Voice Oohs, Flute, Brass Section, French Horns): the Fluid R3 GM SoundFont by Frank Wen, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), rendered to MP3 by [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (Benjamin Gleitzman). The files were level-matched and the sustained ones extended with a crossfade loop for this app.
 - Serum 2 file format research: [serum-preset-packager](https://github.com/KennethWussmann/serum-preset-packager) and [node-serum2-preset-packager](https://github.com/CharlesBT/node-serum2-preset-packager) (MIT; its Init preset is the template in `src/export/serum2-init.json`). Serum is a trademark of Xfer Records; this app is not affiliated with Xfer.

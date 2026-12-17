@@ -258,6 +258,10 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius
 .ip-chip { padding: 5px 10px; font-size: 12.5px; border-radius: 99px; border: 1px solid var(--line-2); background: transparent; color: var(--muted); cursor: pointer; transition: all 0.12s; }
 .ip-chip:hover { color: var(--text); border-color: var(--lc); }
 .ip-chip.on { color: var(--on-accent); background: var(--lc); border-color: var(--lc); font-weight: 600; box-shadow: 0 0 12px color-mix(in srgb, var(--lc) 45%, transparent); }
+.ip-badge { margin-left: 6px; font-size: 10.5px; font-style: normal; opacity: 0.75; }
+.ip-badge.loading { animation: ip-pulse 1s ease-in-out infinite; }
+.ip-badge.error { color: var(--danger, currentColor); }
+@keyframes ip-pulse { 50% { opacity: 0.3; } }
 @media (max-width: 900px) { .instrument-picker { flex-direction: column; gap: 6px; } .ip-label { padding-top: 0; } }
 
 /* ---------- Mix buttons ---------- */
