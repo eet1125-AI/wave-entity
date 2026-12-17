@@ -4,6 +4,7 @@ import { type PlayableInstrument, type VoiceId, getCustomPatch, getVoice } from 
 import { Bass808, type Sound808 } from './bass808';
 import { DrumKit } from './drums';
 import type { DrumId, DrumKitId } from '../music/drums';
+import { PatchSynth } from './patch';
 
 export interface PlaybackTrack {
   id: string;
@@ -46,6 +47,32 @@ function trigger(inst: PlayableInstrument, freq: number, dur: Tone.Unit.Time, ti
   }
 }
 
+/** Start a held note (live keyboard). */
+function attack(inst: PlayableInstrument, midi: number, time: number, vel: number) {
+  if (inst instanceof Tone.Sampler && !inst.loaded) return;
+  try {
+    if (inst instanceof PatchSynth) inst.noteOn(midi, time, vel);
+    else inst.triggerAttack(Tone.Frequency(midi, 'midi').toFrequency(), time, vel);
+  } catch (err) {
+    console.warn('note skipped', err);
+  }
+}
+
+function release(inst: PlayableInstrument, midi: number, time: number) {
+  try {
+    if (inst instanceof PatchSynth) inst.noteOff(midi, time);
+    else inst.triggerRelease(Tone.Frequency(midi, 'midi').toFrequency(), time);
+  } catch (err) {
+    console.warn('release skipped', err);
+  }
+}
+
+/**
+ * Time for a sound that should start right now. Tone.now() is a tenth of a second in the
+ * future (the scheduling look-ahead), which you can feel when playing live; this isn't.
+ */
+export const nowLive = () => Tone.immediate() + 0.003;
+
 /**
  * The shared audio engine. Every tool plays through this one transport, so
  * tempo, metronome, loop length and master volume are global.
@@ -85,7 +112,72 @@ class AudioEngine {
     await this.start();
     const k = this.getKit('drum-preview', kit);
     k.setRowDb(rowDb);
-    k.hit(id, Tone.now() + 0.005, velocity);
+    k.hit(id, nowLive(), velocity);
+  }
+
+  /** Play one drum now from a MIDI pad or key: no waiting at all. */
+  liveDrum(kit: DrumKitId, id: DrumId, velocity: number, rowDb: Partial<Record<DrumId, number>> = {}) {
+    this.wake();
+    const k = this.getKit('drum-preview', kit);
+    k.setRowDb(rowDb);
+    k.hit(id, nowLive(), velocity);
+  }
+
+  /** True when the browser is letting us make sound (needs one tap/click after loading). */
+  audioReady() {
+    return this.initialised && Tone.getContext().state === 'running';
+  }
+
+  /** Try to start audio without waiting (MIDI notes can't unlock it on their own; a tap can). */
+  wake() {
+    this.init();
+    if (Tone.getContext().state !== 'running') Tone.start().catch(() => {});
+  }
+
+  /** Get a live-play instrument ready (loads piano samples) so the first key sounds. */
+  prepareLive(voice: VoiceId) {
+    this.init();
+    this.getLiveVoice('live', voice);
+  }
+
+  /** Hold a note on a melody instrument until liveNoteOff (live MIDI keyboard). */
+  liveNoteOn(voice: VoiceId, pitch: number, velocity: number, volumeDb = 0) {
+    this.wake();
+    const live = this.getLiveVoice('live', voice);
+    live.channel.volume.value = getVoice(voice).volume + volumeDb;
+    attack(live.synth, pitch, nowLive(), velocity);
+  }
+
+  liveNoteOff(voice: VoiceId, pitch: number) {
+    const live = this.voices.get('live');
+    if (!live || live.voice !== voice) return;
+    release(live.synth, pitch, nowLive());
+  }
+
+  /** Live 808: mono, glides when you play legato (like the 808 Lab's slides). */
+  live808On(sound: Sound808, pitch: number, velocity: number, legato: boolean) {
+    this.wake();
+    this.getBass('live-808', sound).play(nowLive(), pitch, 30, velocity, legato, false);
+  }
+
+  live808Off() {
+    this.basses.get('live-808')?.release(nowLive());
+  }
+
+  /** Let go of every live note (keyboard unplugged, panic). */
+  liveAllOff() {
+    this.voices.get('live')?.synth.releaseAll();
+    this.basses.get('live-808')?.release(nowLive());
+  }
+
+  /** Where the music you hear right now is, in beats. The transport runs ahead of the
+   *  speakers by the look-ahead plus the device's output delay; live recording uses this. */
+  audibleBeats(): number {
+    if (!this.initialised) return 0;
+    const ctx = Tone.getContext();
+    const raw = ctx.rawContext as unknown as { outputLatency?: number; baseLatency?: number };
+    const out = (raw.outputLatency || 0) + (raw.baseLatency || 0);
+    return this.positionBeats() - ((ctx.lookAhead + Math.min(out, 0.25)) * this.bpm) / 60;
   }
   private parts: Tone.Part[] = [];
   private listeners = new Set<Listener>();
@@ -336,13 +428,13 @@ class AudioEngine {
   async preview808(trackId: string, sound: Sound808, pitch: number, durationSec = 0.6) {
     await this.start();
     const b = this.getBass(trackId, sound);
-    b.play(Tone.now() + 0.01, pitch, durationSec, 0.9, false, false);
+    b.play(nowLive(), pitch, durationSec, 0.9, false, false);
   }
 
   async previewNote(trackId: string, voice: VoiceId, pitch: number, durationSec = 0.35, velocity = 0.85) {
     await this.start();
     const live = this.getLiveVoice(trackId, voice);
-    trigger(live.synth, Tone.Frequency(pitch, 'midi').toFrequency(), durationSec, Tone.now() + 0.01, velocity);
+    trigger(live.synth, Tone.Frequency(pitch, 'midi').toFrequency(), durationSec, nowLive(), velocity);
   }
 }
 

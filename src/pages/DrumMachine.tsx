@@ -9,6 +9,7 @@ import { Icon } from '../components/Icons';
 import { ModuleBar } from '../components/ModuleBar';
 import { VersionStrip } from '../components/VersionStrip';
 import { usePlaying } from '../components/TransportBar';
+import { registerPadHandler } from '../audio/liveRouter';
 
 type Tool = 'hit' | 'accent' | 'soft' | 'roll' | 'up' | 'down' | 'erase';
 const TOOLS: { value: Tool; label: string; hint: string }[] = [
@@ -98,7 +99,8 @@ export function DrumMachine() {
   const hit = useCallback(
     (id: DrumId, velocity = 0.9) => {
       const st = useStore.getState();
-      engine.previewDrum(st.drums.kit, id, velocity, st.drums.rowDb);
+      if (engine.audioReady()) engine.liveDrum(st.drums.kit, id, velocity, st.drums.rowDb);
+      else engine.previewDrum(st.drums.kit, id, velocity, st.drums.rowDb);
       setLit((l) => ({ ...l, [id]: Date.now() }));
       window.setTimeout(() => setLit((l) => ({ ...l, [id]: undefined })), 140);
       if (rec && engine.playing) {
@@ -106,8 +108,7 @@ export function DrumMachine() {
         const p = st.drums.pattern;
         const n = p.bars * p.stepsPerBar;
         const lenBeats = n / 4;
-        const ahead = (Tone.getContext().lookAhead * st.bpm) / 60;
-        const pos = (((engine.positionBeats() - ahead) % lenBeats) + lenBeats) % lenBeats;
+        const pos = ((engine.audibleBeats() % lenBeats) + lenBeats) % lenBeats;
         const i = Math.round(pos * 4) % n;
         const v = [...p.vel[id]];
         v[i] = Math.max(v[i], velocity * 0.9);
@@ -182,6 +183,14 @@ export function DrumMachine() {
     return () => h.forEach((stop) => stop());
   }, []);
   const press = (id: DrumId, vel: number) => (repeatOn ? startRepeat(id, vel) : hit(id, vel));
+
+  // MIDI keyboard / pad controller plays the pads (lights them, records, note repeat).
+  const padRef = useRef({ press, stopRepeat });
+  padRef.current = { press, stopRepeat };
+  useEffect(() => {
+    registerPadHandler({ press: (id, v) => padRef.current.press(id, v), release: (id) => padRef.current.stopRepeat(id) });
+    return () => registerPadHandler(null);
+  }, []);
 
   // Computer keys play the pads (hold a key with Note repeat on to roll).
   useEffect(() => {

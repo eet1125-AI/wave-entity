@@ -1,3 +1,4 @@
+import { MidiRecButton } from '../components/MidiPanel';
 import { ModuleBar } from '../components/ModuleBar';
 import { VersionStrip } from '../components/VersionStrip';
 import { NOTE_POOLS, PHRASE_SHAPES, RHYTHM_GENRES } from '../music/structured';
@@ -341,6 +342,7 @@ export function MelodyRoulette() {
             />
 
             <div className="edit-bar">
+              <MidiRecButton what={`the ${LAYER_INFO[activeLayer].name} layer`} />
               <button className="btn ghost sm icon" onClick={s.undo} disabled={!s.undoStack.length} title="Undo (Ctrl+Z)">
                 <Icon.undo />
               </button>

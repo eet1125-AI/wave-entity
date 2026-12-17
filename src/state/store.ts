@@ -16,6 +16,7 @@ import { defaultSong, type SongSection } from '../music/song';
 import { DRUM_IDS, emptyPattern, presetPattern, type DrumId, type DrumKitId, type DrumPattern } from '../music/drums';
 import { APP_SLUG } from '../config';
 import type { ThemeId } from '../themes';
+import type { DrumMap, VelocityCurve } from '../music/midiIn';
 
 export type SectionId = 'home' | 'roulette' | 'soundlab' | 'mutation' | 'lab808' | 'drums' | 'chords' | 'projects' | 'settings';
 
@@ -146,7 +147,26 @@ export interface SettingsState {
   showNoteNames: boolean;
   /** Look of the app (see src/themes.ts). */
   theme: ThemeId;
+  /** USB / Bluetooth MIDI keyboard. */
+  midiIn: MidiInSettings;
 }
+
+export interface MidiInSettings {
+  /** Connect automatically when the app opens (the browser remembers the permission). */
+  enabled: boolean;
+  /** 'all' or one keyboard's id. */
+  device: string;
+  velocity: VelocityCurve;
+  /** Octave shift for melody notes (drums ignore it). */
+  octave: number;
+  drumMap: DrumMap;
+  /** Notes on MIDI channel 10 (pad controllers) always play drums, on any page. */
+  ch10Drums: boolean;
+  /** Record snap in beats: 0 = off, 0.25 = 1/16, 0.5 = 1/8. */
+  quantize: number;
+}
+
+export const DEFAULT_MIDI_IN: MidiInSettings = { enabled: false, device: 'all', velocity: 'played', octave: 0, drumMap: 'gm', ch10Drums: true, quantize: 0.25 };
 
 /** Everything Undo can put back: the music in every tool (not volumes, settings or knob positions). */
 export interface Snapshot {
@@ -332,7 +352,7 @@ const initialData = () => ({
     history: [] as { notes: Note[]; lengthBeats: number; steps: string[] }[],
   },
   audioExport: { sampleRate: 48000, bitDepth: 24 as BitDepth, repeats: 1, tail: true, normalize: true },
-  settings: { defaultVelocity: 0.8, previewOnEdit: true, midiFilePrefix: APP_SLUG, showNoteNames: true, theme: 'neon' as ThemeId },
+  settings: { defaultVelocity: 0.8, previewOnEdit: true, midiFilePrefix: APP_SLUG, showNoteNames: true, theme: 'neon' as ThemeId, midiIn: DEFAULT_MIDI_IN },
   shared: { melody: null, from: null, lengthBeats: 16 },
   undoStack: [] as Snapshot[],
   redoStack: [] as Snapshot[],
@@ -594,7 +614,7 @@ export const useStore = create<AppState>()(
           soundLab: { ...current.soundLab, ...(p.soundLab ?? {}) },
           mutation: { ...current.mutation, ...(p.mutation ?? {}) },
           audioExport: { ...current.audioExport, ...(p.audioExport ?? {}) },
-          settings: { ...current.settings, ...(p.settings ?? {}) },
+          settings: { ...current.settings, ...(p.settings ?? {}), midiIn: { ...current.settings.midiIn, ...(p.settings?.midiIn ?? {}) } },
         };
       },
       // Undo stacks are session-only; everything else survives a reload.

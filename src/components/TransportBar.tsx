@@ -5,6 +5,7 @@ import { engine } from '../audio/engine';
 import { Icon } from './Icons';
 import { ExportAudio } from './ExportAudio';
 import { PeekButton, ThemeButton } from './ThemePicker';
+import { MidiButton } from './MidiPanel';
 import { NOTE_NAMES, SCALES, TIME_SIGNATURES } from '../music/theory';
 
 export function usePlaying() {
@@ -179,6 +180,7 @@ export function TransportBar() {
         </button>
       )}
       <ExportAudio />
+      <MidiButton />
       <ThemeButton />
       <PeekButton />
 

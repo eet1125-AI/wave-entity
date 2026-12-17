@@ -1,3 +1,4 @@
+import { MidiRecButton, useMidiReady } from '../components/MidiPanel';
 import { ModuleBar } from '../components/ModuleBar';
 import { VersionStrip } from '../components/VersionStrip';
 import { useState } from 'react';
@@ -18,6 +19,7 @@ const ms = (v: number) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(2
 
 export function Lab808() {
   const s = useStore();
+  const midiReady = useMidiReady();
   const { lab808: lab, root, scaleId, bpm, timeSig, settings, chords } = s;
   const { params, sound, notes, lengthBeats } = lab;
   const bpb = timeSig[0] * (4 / timeSig[1]);
@@ -154,7 +156,7 @@ export function Lab808() {
         </Panel>
 
         <div className="editor-col">
-          <Panel className="seq-panel">
+          <Panel className="seq-panel" actions={midiReady ? <MidiRecButton what="the 808 pattern" /> : undefined}>
             <StepSequencer
               notes={notes}
               lengthBeats={lengthBeats}
