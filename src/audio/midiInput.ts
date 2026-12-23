@@ -9,6 +9,8 @@ export type MidiInStatus = 'unsupported' | 'off' | 'asking' | 'denied' | 'ready'
 export interface MidiDevice {
   id: string;
   name: string;
+  /** The browser couldn't open it: another program (Studio One, Arturia MIDI Control Center…) has it. */
+  busy: boolean;
 }
 
 type EventListener = (ev: MidiInEvent, deviceId: string) => void;
@@ -28,6 +30,10 @@ class MidiInputManager {
   private events = new Set<EventListener>();
   private changes = new Set<ChangeListener>();
   private asking: Promise<void> | null = null;
+  private busy = new Set<string>();
+  /** Messages received per port (any kind, even ones we don't use), so the panel can show which port is alive. */
+  hits = new Map<string, number>();
+  lastPort = '';
 
   onEvent(fn: EventListener) {
     this.events.add(fn);
@@ -95,6 +101,13 @@ class MidiInputManager {
     this.refresh();
   }
 
+  /** Try busy ports again (after closing the other program). */
+  retry() {
+    this.detachAll();
+    this.busy.clear();
+    this.refresh();
+  }
+
   /** Keyboards plugged in right now that we're listening to. */
   listening(): MidiDevice[] {
     return this.devices.filter((d) => this.attached.has(d.id));
@@ -114,7 +127,11 @@ class MidiInputManager {
     this.access.inputs.forEach((input) => {
       if (input.state !== 'disconnected') inputs.push(input);
     });
-    this.devices = inputs.map((i) => ({ id: i.id, name: (i.name || 'MIDI keyboard').trim() }));
+    this.devices = inputs.map((i) => ({
+      id: i.id,
+      name: (i.name || 'MIDI keyboard').trim(),
+      busy: this.busy.has(i.id),
+    }));
     const want = new Set(inputs.filter((i) => this.selected === 'all' || i.id === this.selected).map((i) => i.id));
     // A picked keyboard that is unplugged: fall back to listening to everything.
     if (this.selected !== 'all' && !want.size) inputs.forEach((i) => want.add(i.id));
@@ -129,10 +146,29 @@ class MidiInputManager {
       const id = input.id;
       input.onmidimessage = (e: MIDIMessageEvent) => {
         if (!e.data) return;
+        // Ignore clock / active sensing in the counter, they'd look like playing.
+        if (e.data[0] < 0xf8) {
+          this.hits.set(id, (this.hits.get(id) ?? 0) + 1);
+          this.lastPort = id;
+        }
         const ev = parseMidiMessage(e.data);
         if (ev) this.events.forEach((f) => f(ev, id));
       };
       this.attached.set(id, input);
+      // Open it on purpose so we find out if another program is holding it (Windows lets only one app use a port).
+      if (typeof input.open !== 'function') continue;
+      input
+        .open()
+        .then(() => {
+          if (this.busy.delete(id)) this.refresh();
+        })
+        .catch((err) => {
+          console.warn('MIDI port busy', input.name, err);
+          if (!this.busy.has(id)) {
+            this.busy.add(id);
+            this.refresh();
+          }
+        });
     }
     this.emitChange();
   }

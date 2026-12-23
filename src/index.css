@@ -735,6 +735,11 @@ input[type='range']::-webkit-slider-thumb { width: 16px; height: 16px; backgroun
 .midi-led.hit { animation: midi-led 0.28s ease-out; }
 @keyframes midi-led { from { background: var(--accent); box-shadow: 0 0 14px var(--accent); transform: scale(1.35); } }
 .midi-devices { display: flex; flex-wrap: wrap; gap: 6px; }
+.midi-port { display: inline-flex; align-items: center; gap: 6px; }
+.port-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex: none; }
+.midi-port.alive .port-dot { background: var(--good); box-shadow: 0 0 6px var(--good); }
+.midi-port.busy .port-dot { background: var(--danger); }
+.midi-warn .btn { margin-left: 4px; }
 .midi-now { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--field); border: 1px solid var(--line-2); }
 .midi-now > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .midi-now strong { font-size: 14px; color: var(--accent); }

@@ -11,7 +11,23 @@ function useMidiStatus() {
   const [, bump] = useState(0);
   useEffect(() => midiInput.onChange(() => bump((n) => n + 1)), []);
   useEffect(() => subscribeLive(() => bump((n) => n + 1)), []);
-  return { status: midiInput.status, devices: midiInput.devices, listening: midiInput.listening() };
+  // Re-draw when a port receives its first message (shows which port is alive).
+  useEffect(() => {
+    let seen = 0;
+    const t = window.setInterval(() => {
+      const n = [...midiInput.hits.values()].filter(Boolean).length;
+      if (n !== seen) {
+        seen = n;
+        bump((x) => x + 1);
+      }
+    }, 300);
+    return () => window.clearInterval(t);
+  }, []);
+  return {
+    status: midiInput.status,
+    devices: midiInput.devices,
+    listening: midiInput.listening(),
+  };
 }
 
 export function useRecArmed() {
@@ -52,15 +68,31 @@ function statusText(status: MidiInStatus, count: number): string {
     case 'denied':
       return 'Permission blocked';
     default:
-      return count ? `${count} keyboard${count > 1 ? 's' : ''} connected` : 'No keyboard found: plug it in';
+      return count ? `Connected (${count} MIDI port${count > 1 ? 's' : ''})` : 'No keyboard found: plug it in';
   }
 }
 
 const VELOCITY: { value: VelocityCurve; label: string; hint: string }[] = [
-  { value: 'played', label: 'As played', hint: 'How hard you hit is how loud it plays' },
-  { value: 'soft', label: 'Light touch', hint: 'Soft playing comes out louder (good for stiff or small keyboards)' },
-  { value: 'hard', label: 'Heavy touch', hint: 'You have to hit harder to get loud notes' },
-  { value: 'fixed', label: 'Fixed', hint: 'Every note the same loudness (Settings → Velocity for drawn notes)' },
+  {
+    value: 'played',
+    label: 'As played',
+    hint: 'How hard you hit is how loud it plays',
+  },
+  {
+    value: 'soft',
+    label: 'Light touch',
+    hint: 'Soft playing comes out louder (good for stiff or small keyboards)',
+  },
+  {
+    value: 'hard',
+    label: 'Heavy touch',
+    hint: 'You have to hit harder to get loud notes',
+  },
+  {
+    value: 'fixed',
+    label: 'Fixed',
+    hint: 'Every note the same loudness (Settings → Velocity for drawn notes)',
+  },
 ];
 const SNAP = [
   { value: 0, label: 'Off' },
@@ -90,7 +122,10 @@ export function MidiPanel() {
     return (
       <div className="midi-panel">
         <p className="midi-warn">This browser can’t use MIDI keyboards.</p>
-        <p className="fine">Open the app in Chrome or Edge (Android tablet, Windows or Mac). Safari on iPhone and iPad doesn’t support MIDI keyboards in web apps. The page also has to be the https:// address.</p>
+        <p className="fine">
+          Open the app in Chrome or Edge (Android tablet, Windows or Mac). Safari on iPhone and iPad doesn’t support MIDI keyboards in web apps. The page also has to be the
+          https:// address.
+        </p>
       </div>
     );
   }
@@ -117,21 +152,43 @@ export function MidiPanel() {
           The browser said no. Tap the icon left of the address bar → <b>Site settings</b> → <b>MIDI devices</b> → Allow, then press Connect again.
         </p>
       )}
-      {status === 'off' && <p className="fine">Plug your keyboard in (USB-C works on Android tablets), press Connect, and say Allow when the browser asks. The app remembers it next time.</p>}
+      {status === 'off' && (
+        <p className="fine">Plug your keyboard in (USB-C works on Android tablets), press Connect, and say Allow when the browser asks. The app remembers it next time.</p>
+      )}
 
       {status === 'ready' && (
         <>
           {devices.length > 0 ? (
-            <div className="midi-devices" role="radiogroup" aria-label="Keyboard">
-              <button role="radio" aria-checked={m.device === 'all'} className={`ip-chip ${m.device === 'all' ? 'on' : ''}`} onClick={() => set({ device: 'all' })}>
-                All keyboards
-              </button>
-              {devices.map((d) => (
-                <button key={d.id} role="radio" aria-checked={m.device === d.id} className={`ip-chip ${m.device === d.id ? 'on' : ''}`} onClick={() => set({ device: d.id })}>
-                  {d.name}
+            <>
+              <div className="midi-devices" role="radiogroup" aria-label="Keyboard">
+                <button role="radio" aria-checked={m.device === 'all'} className={`ip-chip ${m.device === 'all' ? 'on' : ''}`} onClick={() => set({ device: 'all' })}>
+                  All keyboards
                 </button>
-              ))}
-            </div>
+                {devices.map((d) => (
+                  <button
+                    key={d.id}
+                    role="radio"
+                    aria-checked={m.device === d.id}
+                    className={`ip-chip midi-port ${m.device === d.id ? 'on' : ''} ${d.busy ? 'busy' : ''} ${midiInput.hits.get(d.id) ? 'alive' : ''}`}
+                    onClick={() => set({ device: d.id })}
+                    title={d.busy ? 'Another program is using this port' : midiInput.hits.get(d.id) ? 'Notes are coming in on this port' : 'Nothing received on this port yet'}
+                  >
+                    <i className="port-dot" />
+                    {d.name}
+                    {d.busy && <small> (busy)</small>}
+                  </button>
+                ))}
+              </div>
+              {devices.some((d) => d.busy) && (
+                <div className="midi-warn">
+                  A port is busy: another program has it. On Windows only one program can use a MIDI port at a time. Close Studio One, Arturia MIDI Control Center / Analog Lab (or
+                  turn the keyboard off in their MIDI settings), then{' '}
+                  <button className="btn sm" onClick={() => midiInput.retry()}>
+                    Try again
+                  </button>
+                </div>
+              )}
+            </>
           ) : (
             <p className="fine">Nothing plugged in yet. It shows up here as soon as you connect it, no reload needed.</p>
           )}
@@ -176,10 +233,18 @@ export function MidiPanel() {
         <div className="midi-row">
           <span className="ctl-label">Drum pads</span>
           <div className="seg">
-            <button className={m.drumMap === 'gm' ? 'on' : ''} onClick={() => set({ drumMap: 'gm' })} title="Standard drum notes: C1 kick, D1 snare, D#1 clap, F#1 hat, A#1 open hat, C#2 crash (same as the MIDI export)">
+            <button
+              className={m.drumMap === 'gm' ? 'on' : ''}
+              onClick={() => set({ drumMap: 'gm' })}
+              title="Standard drum notes: C1 kick, D1 snare, D#1 clap, F#1 hat, A#1 open hat, C#2 crash (same as the MIDI export)"
+            >
               Standard (GM)
             </button>
-            <button className={m.drumMap === 'pads' ? 'on' : ''} onClick={() => set({ drumMap: 'pads' })} title="Eight pads in a row from C1 up: kick, snare, clap, rim, hat, open hat, perc, crash">
+            <button
+              className={m.drumMap === 'pads' ? 'on' : ''}
+              onClick={() => set({ drumMap: 'pads' })}
+              title="Eight pads in a row from C1 up: kick, snare, clap, rim, hat, open hat, perc, crash"
+            >
               Pads in a row
             </button>
           </div>
