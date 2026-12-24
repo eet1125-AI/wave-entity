@@ -37,6 +37,16 @@ npm run lint    # oxlint
 - Skins: `src/themes.ts` lists them; `settings.theme` sets `data-theme` on `<html>` (an inline script in `index.html` applies it before load). Colors in `index.css` are tokens (`--a-rgb`, `--deep-rgb`, `--surf-rgb`, `--field`, `--well`…) set in the Neon `:root` block; each skin at the end of the file overrides them, plus a few `:where(html[data-theme='x'])` rules (`:where` keeps specificity low so `.cell.on` etc. still win). Street skin: `StreetBackdrop` (in `ThemePicker.tsx`) draws a blurred copy of Eric's mockup photo plus a sharp, feathered crop of his face (`street-face.webp`, mock-UI text blurred out) and a CSS glint on the grill at 75.3%/43.9%; if Eric sends the clean photo, swap the `street-*.webp` files. New CSS: use the tokens, not hardcoded colors, or it will look wrong in Frost (light).
 - Gotchas: Tone's `.mute` is undone by a later `volume.rampTo`, so the engine skips scheduling muted tracks. PatchSynth nodes must use their own context (offline render). The `.SerumPreset` format is unofficial: header + CBOR + zstd raw blocks, built from an MIT Init template.
 
+## Keep the code organized
+- **Where things go:** `src/pages/` one file per tool, `src/components/` pieces used on more than one page, `src/music/` music logic with no sound and no screen code, `src/audio/` anything that makes sound, `src/state/` saved data, `src/export/` MIDI and Serum files.
+- **Check before you write.** Search the code for an existing function, dialog, button or style before adding a new one, and reuse it. If the same thing exists twice, change both or merge them.
+- **One job per file.** Aim for about 300 lines in new files. That's a guide, not a law: don't split a file just to hit a number.
+- **Already-big files are listed below.** Put new features in a new file next to them instead of making them longer. Don't reorganize them unless Eric asks, or the change can't be made safely otherwise.
+- **Cleanup is its own job.** Never mix it with a feature or a fix. Start from a commit that works, do one file or folder at a time on a branch, keep what the app does exactly the same, and check it before the next one.
+- **Keep this file true.** If you move, add or rename a main file or folder, update this file in the same change.
+- Changes to this file only: put `[skip ci]` in the commit or PR title so no new build goes out.
+- Big files (lines, Dec 2026): `src/index.css` 1,010, `src/state/store.ts` 703, `src/pages/DrumMachine.tsx` 548, `src/music/chords.ts` 535, `src/music/melodyGenerator.ts` 526, `src/audio/patch.ts` 518. They are organized by topic and there is almost no duplicate code, so no cleanup is needed now.
+
 ## Credits and licensing
 - Grand Piano samples: Salamander Grand Piano (CC BY 3.0). Keep the credit in the README.
 - `src/export/serum2-init.json` comes from node-serum2-preset-packager (MIT). Keep that credit too.
