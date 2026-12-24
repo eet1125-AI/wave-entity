@@ -9,9 +9,12 @@ import { Icon } from '../components/Icons';
 import { ModuleBar } from '../components/ModuleBar';
 import { VersionStrip } from '../components/VersionStrip';
 import { usePlaying } from '../components/TransportBar';
+import { CountInToggle } from '../components/CountIn';
+import { SelectionActions } from '../components/SelectionTools';
+import { useDrumSelection } from '../components/useDrumSelection';
 import { registerPadHandler } from '../audio/liveRouter';
 
-type Tool = 'hit' | 'accent' | 'soft' | 'roll' | 'up' | 'down' | 'erase';
+type Tool = 'hit' | 'accent' | 'soft' | 'roll' | 'up' | 'down' | 'erase' | 'select';
 const TOOLS: { value: Tool; label: string; hint: string }[] = [
   { value: 'hit', label: 'Hit', hint: 'Click to add a hit, click again to remove it. Drag to paint' },
   { value: 'accent', label: 'Accent', hint: 'Loud hit' },
@@ -20,6 +23,7 @@ const TOOLS: { value: Tool; label: string; hint: string }[] = [
   { value: 'up', label: 'Fade in ↗', hint: 'Roll that gets louder (click again to undo)' },
   { value: 'down', label: 'Fade out ↘', hint: 'Roll that gets quieter (click again to undo)' },
   { value: 'erase', label: 'Erase', hint: 'Remove hits' },
+  { value: 'select', label: '⬚ Select', hint: 'Start on an empty box and drag across hits to select them, then drag any one to move them all. Tap a hit to add or remove it' },
 ];
 type Rate = { id: string; label: string; beats: number; perStep: number };
 const REPEAT_RATES: Rate[] = [
@@ -76,6 +80,8 @@ export function DrumMachine() {
   }, [playing, total, s.bpm]);
 
   const setPattern = (p: DrumPattern) => s.setDrums({ pattern: p });
+  const sel = useDrumSelection(pattern, tool === 'select', setPattern);
+  const shown = sel.pattern;
   const setCell = (id: DrumId, i: number, vel: number, roll: number, ramp?: number) => {
     const p = useStore.getState().drums.pattern;
     const n = p.bars * p.stepsPerBar;
@@ -103,12 +109,13 @@ export function DrumMachine() {
       else engine.previewDrum(st.drums.kit, id, velocity, st.drums.rowDb);
       setLit((l) => ({ ...l, [id]: Date.now() }));
       window.setTimeout(() => setLit((l) => ({ ...l, [id]: undefined })), 140);
-      if (rec && engine.playing) {
+      const beats = rec ? engine.recordBeats() : null;
+      if (beats !== null) {
         // Live record: write the hit on the nearest 16th.
         const p = st.drums.pattern;
         const n = p.bars * p.stepsPerBar;
         const lenBeats = n / 4;
-        const pos = ((engine.audibleBeats() % lenBeats) + lenBeats) % lenBeats;
+        const pos = ((beats % lenBeats) + lenBeats) % lenBeats;
         const i = Math.round(pos * 4) % n;
         const v = [...p.vel[id]];
         v[i] = Math.max(v[i], velocity * 0.9);
@@ -117,6 +124,19 @@ export function DrumMachine() {
     },
     [rec],
   );
+
+  // Stop ends the take, so the next press of Record counts you in again.
+  useEffect(() => {
+    if (!rec) return;
+    return engine.subscribe(() => {
+      if (!engine.playing && !engine.counting) setRec(false);
+    });
+  }, [rec]);
+  const toggleRec = () => {
+    if (rec && engine.counting) return engine.stop();
+    setRec(!rec);
+    if (!rec) void engine.record(s.settings.countIn);
+  };
 
   // Note repeat: hold a pad and it keeps hitting at the chosen speed, in time with the beat.
   const [repeatOn, setRepeatOn] = useState(false);
@@ -144,7 +164,8 @@ export function DrumMachine() {
     if (held.current.has(id)) return;
     const rate = REPEAT_RATES.find((r) => r.id === rateId) ?? REPEAT_RATES[2];
     const st = useStore.getState();
-    if (engine.playing) {
+    // Held during the count-in: the roll starts exactly on beat 1.
+    if (engine.playing || engine.counting) {
       const t = Tone.getTransport();
       const intTicks = Math.max(1, Math.round(t.PPQ * rate.beats));
       const startTicks = Math.ceil(t.ticks / intTicks) * intTicks;
@@ -216,6 +237,7 @@ export function DrumMachine() {
 
   const down = (id: DrumId, i: number, e: React.PointerEvent) => {
     if (e.button === 2) return;
+    if (tool === 'select') return sel.onDown({ id, step: i }, e);
     const cur = pattern.vel[id][i];
     const curRoll = pattern.roll[id][i];
     const curRamp = pattern.ramp?.[id]?.[i] ?? 0;
@@ -288,6 +310,7 @@ export function DrumMachine() {
   // Right-click: cycle a roll on that step.
   const cycleRoll = (id: DrumId, i: number, e: React.MouseEvent) => {
     e.preventDefault();
+    if (tool === 'select') return;
     const cur = pattern.roll[id][i];
     const nextRoll = ROLL_STEPS[(ROLL_STEPS.indexOf(cur) + 1) % ROLL_STEPS.length];
     setCell(id, i, Math.max(pattern.vel[id][i], 0.75), nextRoll);
@@ -367,13 +390,10 @@ export function DrumMachine() {
         <div className="editor-col">
           <Panel title="Pads" className="pads-panel">
             <div className="pads-top">
-              <button className={`btn rec-btn ${rec ? 'on' : ''}`} onClick={async () => {
-                const on = !rec;
-                setRec(on);
-                if (on && !engine.playing) await engine.play();
-              }} aria-pressed={rec} title="Record: while the beat plays, pad hits are written into the grid (snapped to 16ths)">
+              <button className={`btn rec-btn ${rec ? 'on' : ''}`} onClick={toggleRec} aria-pressed={rec} title="Record: while the beat plays, pad hits are written into the grid (snapped to 16ths)">
                 <span className="rec-dot" /> {rec ? 'Recording' : 'Record'}
               </button>
+              <CountInToggle disabled={rec} />
               <button className={`btn repeat-btn ${repeatOn ? 'on' : ''}`} onClick={() => setRepeatOn(!repeatOn)} aria-pressed={repeatOn} title="Note repeat: hold a pad (or its key) and it keeps hitting at the speed you pick. Perfect for hi-hat rolls">
                 ⟳ Note repeat
               </button>
@@ -403,9 +423,10 @@ export function DrumMachine() {
                   {t.label}
                 </button>
               ))}
-              <span className="fine">{TOOLS.find((t) => t.value === tool)?.hint}.</span>
+              {tool === 'select' && <SelectionActions count={sel.count} noun="hit" onAll={sel.selectAll} onDuplicate={sel.duplicate} onDelete={sel.remove} />}
+              <span className="fine">{(tool === 'select' && sel.message) || TOOLS.find((t) => t.value === tool)?.hint}.</span>
             </div>
-            <div className="steps" style={{ ['--cols' as string]: total }} onContextMenu={(e) => e.preventDefault()}>
+            <div className={`steps ${tool === 'select' ? 'selecting' : ''}`} style={{ ['--cols' as string]: total }} onContextMenu={(e) => e.preventDefault()}>
               {DRUMS.map((x) => {
                 const muted = d.rowMute[x.id];
                 const soloed = d.rowSolo.includes(x.id);
@@ -447,12 +468,14 @@ export function DrumMachine() {
                       </select>
                     </div>
                     <div className="row-cells">
-                      {pattern.vel[x.id].slice(0, total).map((v, i) => {
-                        const r = pattern.roll[x.id][i];
+                      {shown.vel[x.id].slice(0, total).map((v, i) => {
+                        const r = shown.roll[x.id][i];
                         return (
                           <button
                             key={i}
-                            className={`cell ${v > 0 ? 'on' : ''} ${v > 0 && r > 1 ? 'rolled' : ''} ${i % 4 === 0 ? 'beat' : ''} ${i % pattern.stepsPerBar === 0 ? 'bar' : ''} ${Math.floor(i / 4) % 2 ? 'odd' : ''} ${now === i ? 'now' : ''}`}
+                            className={`cell ${v > 0 ? 'on' : ''} ${v > 0 && r > 1 ? 'rolled' : ''} ${i % 4 === 0 ? 'beat' : ''} ${i % pattern.stepsPerBar === 0 ? 'bar' : ''} ${Math.floor(i / 4) % 2 ? 'odd' : ''} ${now === i ? 'now' : ''} ${sel.cellClass({ id: x.id, step: i })}`}
+                            data-drum={x.id}
+                            data-step={i}
                             style={v > 0 ? { ['--v' as string]: v } : undefined}
                             onPointerDown={(e) => down(x.id, i, e)}
                             onPointerEnter={(e) => enter(x.id, i, e)}
@@ -461,7 +484,7 @@ export function DrumMachine() {
                           >
                             {v > 0 && r > 1 && (
                               <span className="ticks">
-                                {rollShape(r, pattern.ramp?.[x.id]?.[i] ?? 0).map((h, k) => (
+                                {rollShape(r, shown.ramp?.[x.id]?.[i] ?? 0).map((h, k) => (
                                   <i key={k} style={{ height: `${Math.round(18 + h * v * 82)}%` }} />
                                 ))}
                               </span>

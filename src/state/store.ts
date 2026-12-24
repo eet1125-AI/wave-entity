@@ -147,6 +147,8 @@ export interface SettingsState {
   showNoteNames: boolean;
   /** Look of the app (see src/themes.ts). */
   theme: ThemeId;
+  /** Click one bar (1, 2, 3, 4) before recording starts. */
+  countIn: boolean;
   /** USB / Bluetooth MIDI keyboard. */
   midiIn: MidiInSettings;
 }
@@ -352,7 +354,7 @@ const initialData = () => ({
     history: [] as { notes: Note[]; lengthBeats: number; steps: string[] }[],
   },
   audioExport: { sampleRate: 48000, bitDepth: 24 as BitDepth, repeats: 1, tail: true, normalize: true },
-  settings: { defaultVelocity: 0.8, previewOnEdit: true, midiFilePrefix: APP_SLUG, showNoteNames: true, theme: 'neon' as ThemeId, midiIn: DEFAULT_MIDI_IN },
+  settings: { defaultVelocity: 0.8, previewOnEdit: true, midiFilePrefix: APP_SLUG, showNoteNames: true, theme: 'neon' as ThemeId, countIn: true, midiIn: DEFAULT_MIDI_IN },
   shared: { melody: null, from: null, lengthBeats: 16 },
   undoStack: [] as Snapshot[],
   redoStack: [] as Snapshot[],

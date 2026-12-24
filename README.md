@@ -27,7 +27,7 @@ That's it. Use Chrome or Edge for the best sound.
   - **Generate**, **New variation** (unlimited), and **Surprise Me**.
   - **Instrument picker**: Grand Piano (real sampled piano, the default), Electric Piano, Dark Felt Piano, Dark Organ, Analog Synth, Supersaw, Aggro Saw Lead, Retro Square, Dark Bell, Trap Pluck, Strings, Cinematic Pad and Sub Bass. Pick one and you hear it right away.
   - **Counter-melody** and **Answer variation** layers that complement the main melody, each with its own sound, volume and mute.
-  - **Piano roll**: click to add, drag to move, drag the right edge to resize, double-click or right-click to delete, Shift-drag to select many, velocity lane, quantize, octave and semitone transpose, in-key step transpose, undo / redo.
+  - **Piano roll**: click to add, drag to move, drag the right edge to resize, double-click or right-click to delete, a **Select** tool to move many notes at once (see below), velocity lane, quantize, octave and semitone transpose, in-key step transpose, undo / redo.
   - **History** of every idea you generated, so you can always go back.
   - **Fit melody to chords**: tick it and every melody you generate lands on the Chord Explorer's chord tones.
 - **Chord Explorer**
@@ -86,6 +86,18 @@ Coming next: multi-track projects, full-song MIDI / WAV export and Serum setting
 - **Velocity** (how hard you play) is used, with a **Touch** setting: As played, Light touch, Heavy touch or Fixed. **Octave** shift, and the **sustain pedal** works.
 - **Rec keys** (Melody Roulette and 808 Lab): press it and play while the loop runs; your notes are added to the layer or 808 pattern, snapped to 1/16 (change **Record snap** in the MIDI menu). Undo takes it back.
 
+### Count-in (1, 2, 3, 4)
+- Press **Record** (Drum Machine) or **Rec keys** (Melody Roulette, 808 Lab) and the app goes back to the start, clicks one bar with a big 1, 2, 3, 4 on screen, then starts recording on beat 1. In other time signatures it counts one full bar (3/4 counts 1, 2, 3).
+- Hitting the first note slightly early still lands on beat 1. Anything you play along with the count is heard but not recorded. Pressing Record or Stop during the count cancels it.
+- The **1·2·3·4 count-in** button next to Record turns it on or off. Off: recording starts right away, and you can drop in while the loop plays.
+- **Stop** ends the take. Press Record again for a new count-in.
+
+### Select tool (move many notes at once)
+- In the piano roll, the 808 grid and the Drum Machine's step grid, press **⬚ Select**, drag a box around the notes, then drag any one of them to move them all. Works with a finger or a mouse. The group keeps its shape when it reaches the edge.
+- Tap a note to add it to the selection or take it out. **All** selects everything, **Duplicate** copies the selection further along (a long phrase goes to the same spot in the next bar), **Delete** removes it.
+- In the drum grid, hits keep their rolls, fades and loudness when they move, and you can drag them up or down to another drum. A moved hit or 808 note replaces what was on that step.
+- Press **✎ Draw** (or any other drum tool) to go back to adding notes.
+
 ### Undo and versions
 - **Undo / Redo** buttons sit next to Play in the top bar (or Ctrl+Z / Ctrl+Shift+Z). They work across every tool: melody, chords, bass, 808, mutation, key changes and the song arrangement. Hover to see what will be undone. Quick bursts of edits (dragging a note) count as one step, and up to 100 steps are kept.
 - **Versions** strip under Melody Roulette, Chord Explorer, 808 Lab and Drum Machine: every Generate, Variation or Surprise is kept (the last 10), each with a tiny picture of its notes. Click one to jump back to it while the beat keeps playing, so you can flip between ideas. Press ★ to keep a version for good, ✎ to rename it, or **+ Save version** to keep your own edits. Versions survive closing the browser.
@@ -116,11 +128,12 @@ Coming next: multi-track projects, full-song MIDI / WAV export and Serum setting
 | --- | --- |
 | Space | Play / stop |
 | Ctrl+Z / Ctrl+Shift+Z | Undo / redo |
-| Delete | Delete selected notes (piano roll) |
-| ↑ / ↓ | Transpose selected notes (Shift = an octave) |
+| Delete | Delete selected notes |
+| ↑ / ↓ | Transpose selected notes (Shift = an octave); in the drum grid, move to the drum above / below |
 | ← / → | Nudge selected notes by the grid |
 | Ctrl+D | Duplicate selected notes |
 | Ctrl+A | Select all notes |
+| Shift-drag | Select a box of notes without leaving Draw (piano roll) |
 | Alt while dragging | Move / resize off the grid |
 
 ## For developers

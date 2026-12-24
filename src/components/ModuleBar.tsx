@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore, type MixKey } from '../state/store';
 import { engine } from '../audio/engine';
 import { Icon } from './Icons';
-import { usePlaying } from './TransportBar';
+import { useRunning } from './TransportBar';
 
 interface Props {
   /** The mix groups this module owns, e.g. [['chords','Chords'],['bass','Bass']]. */
@@ -14,7 +14,7 @@ interface Props {
 
 /** Per-module Play/Stop, Mute, Solo and Clear all. */
 export function ModuleBar({ parts, hasNotes, onClear, clearLabel = 'Clear all' }: Props) {
-  const playing = usePlaying();
+  const playing = useRunning();
   const mix = useStore((s) => s.mix);
   const solo = useStore((s) => s.solo);
   const setMix = useStore((s) => s.setMix);
@@ -23,7 +23,7 @@ export function ModuleBar({ parts, hasNotes, onClear, clearLabel = 'Clear all' }
 
   return (
     <div className="module-bar">
-      <button className={`btn ${playing ? 'on' : ''}`} onClick={() => (playing ? engine.stop() : engine.play())} title="Play / stop everything (Space)">
+      <button className={`btn ${playing ? 'on' : ''}`} onClick={() => engine.toggle()} title="Play / stop everything (Space)">
         {playing ? <Icon.stop /> : <Icon.play />} {playing ? 'Stop' : 'Play'}
       </button>
       {parts.map(([k, label]) => {

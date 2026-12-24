@@ -109,9 +109,11 @@ export function subscribeLive(fn: Listener) {
 }
 export const isRecArmed = () => recArmed;
 export async function setRecArmed(on: boolean) {
+  if (!on && engine.counting) return engine.stop(); // stopping disarms, see startLiveInput
+  const started = on ? engine.record(useStore.getState().settings.countIn) : null;
   recArmed = on;
   notify();
-  if (on && !engine.playing) await engine.play();
+  await started;
 }
 
 // ---- notes -------------------------------------------------------------------
@@ -167,9 +169,10 @@ function noteOn(key: string, device: string, note: number, rawVel: number, chann
     off = () => engine.liveNoteOff(voice, pitch);
   }
   const h: Held = { device, pitch, off };
-  if (recArmed && engine.playing && t.kind !== 'custom' && t.rec) {
+  const startBeats = recArmed ? engine.recordBeats() : null;
+  if (startBeats !== null && t.kind !== 'custom' && t.rec) {
     const lengthBeats = t.rec.tool === '808' ? s.lab808.lengthBeats : s.roulette.lengthBeats;
-    h.rec = { target: t.rec, startBeats: engine.audibleBeats(), t0: performance.now(), velocity, lengthBeats };
+    h.rec = { target: t.rec, startBeats, t0: performance.now(), velocity, lengthBeats };
   }
   held.set(key, h);
   activity(noteName(pitch), velocity);
@@ -257,6 +260,12 @@ export function startLiveInput() {
   if (started) return;
   started = true;
   midiInput.onEvent(handle);
+  // Stop ends the take, so the next press of Rec counts you in again.
+  engine.subscribe(() => {
+    if (!recArmed || engine.playing || engine.counting) return;
+    recArmed = false;
+    notify();
+  });
   // Release notes from a keyboard that was unplugged.
   midiInput.onChange(() => {
     const live = new Set(midiInput.listening().map((d) => d.id));

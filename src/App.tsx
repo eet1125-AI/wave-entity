@@ -18,6 +18,7 @@ import { Mutation } from './pages/Mutation';
 import { APP_NAME } from './config';
 import { applyTheme } from './themes';
 import { StreetBackdrop } from './components/ThemePicker';
+import { CountInOverlay } from './components/CountIn';
 import { startLiveInput } from './audio/liveRouter';
 
 /** Keeps the shared audio engine in step with global state. */
@@ -71,8 +72,7 @@ function useShortcuts() {
       }
       if (e.code === 'Space') {
         e.preventDefault();
-        if (engine.playing) engine.stop();
-        else engine.play();
+        void engine.toggle();
       } else if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) useStore.getState().redo();
@@ -140,6 +140,7 @@ export default function App() {
         <TransportBar />
         <main className="content">{page}</main>
       </div>
+      <CountInOverlay />
     </div>
   );
 }

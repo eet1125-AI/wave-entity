@@ -4,6 +4,8 @@ import { useStore, type MidiInSettings } from '../state/store';
 import { midiInput, type MidiInStatus } from '../audio/midiInput';
 import { isRecArmed, liveActivity, liveTargetLabel, setRecArmed, subscribeLive } from '../audio/liveRouter';
 import { engine } from '../audio/engine';
+import { CountInToggle } from './CountIn';
+import { useRunning } from './TransportBar';
 import type { VelocityCurve } from '../music/midiIn';
 
 /** Re-render when MIDI devices or status change. */
@@ -327,8 +329,10 @@ export function useMidiReady() {
 /** Record button for tools that take notes from the keyboard (Melody, 808). */
 export function MidiRecButton({ what }: { what: string }) {
   const armed = useRecArmed();
+  const running = useRunning();
   if (!useMidiReady()) return null;
   return (
+    <>
     <button
       className={`btn sm rec-btn ${armed ? 'on' : ''}`}
       onClick={() => setRecArmed(!armed)}
@@ -337,5 +341,7 @@ export function MidiRecButton({ what }: { what: string }) {
     >
       <span className="rec-dot" /> {armed ? 'Recording keys' : 'Rec keys'}
     </button>
+    <CountInToggle disabled={armed && running} />
+    </>
   );
 }
