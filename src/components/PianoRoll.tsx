@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Note } from '../music/types';
 import { uid } from '../music/types';
 import { inScale, isBlackKey, noteName } from '../music/theory';
+import { moveNotes, notesInBox } from '../music/noteGroup';
 import { engine } from '../audio/engine';
+import { EditToolSwitch, SelectionActions, type EditTool } from './SelectionTools';
+import { useNoteSelection } from './useNoteSelection';
 
 export interface GhostLayer {
   notes: Note[];
@@ -33,11 +36,11 @@ const VEL_H = 56;
 const MIN_ROWS = 30;
 
 type Drag =
-  | { kind: 'move'; startX: number; startY: number; orig: Note[]; ids: Set<string>; lastPitchDelta: number }
+  | { kind: 'move'; startX: number; startY: number; orig: Note[]; ids: Set<string>; lastPitchDelta: number; moved: boolean; tap?: () => void }
   | { kind: 'resize'; startX: number; orig: Note[]; ids: Set<string> }
   | { kind: 'create'; startX: number; id: string; orig: Note[] }
   | { kind: 'velocity'; orig: Note[] }
-  | { kind: 'select'; x0: number; y0: number; x1: number; y1: number; additive: boolean; base: Set<string> };
+  | { kind: 'select'; x0: number; y0: number; base: Set<string> };
 
 export function PianoRoll({
   notes,
@@ -56,7 +59,9 @@ export function PianoRoll({
   maxHeight,
 }: Props) {
   const [zoom, setZoom] = useState(64); // px per beat
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [tool, setTool] = useState<EditTool>('draw');
+  const sel = useNoteSelection({ notes, lengthBeats, grid, beatsPerBar, onCommit });
+  const { selected } = sel;
   const [draft, setDraft] = useState<Note[] | null>(null);
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -152,8 +157,10 @@ export function PianoRoll({
     const pt = pointFromEvent(e);
     if (pt.pitch < lo || pt.pitch > hi) return;
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    if (e.shiftKey || e.ctrlKey || e.metaKey) {
-      dragRef.current = { kind: 'select', x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y, additive: true, base: new Set(selected) };
+    const adding = e.shiftKey || e.ctrlKey || e.metaKey;
+    if (tool === 'select' || adding) {
+      dragRef.current = { kind: 'select', x0: pt.x, y0: pt.y, base: new Set(adding ? selected : []) };
+      if (!adding) sel.select([]);
       setMarquee({ x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y });
       return;
     }
@@ -169,7 +176,7 @@ export function PianoRoll({
     const next = [...notes, n];
     dragRef.current = { kind: 'create', startX: pt.x, id: n.id, orig: next };
     setDraft(next);
-    setSelected(new Set([n.id]));
+    sel.select(new Set([n.id]));
     onPreview?.(n.pitch);
   };
 
@@ -181,21 +188,24 @@ export function PianoRoll({
     }
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     const pt = pointFromEvent(e);
-    let sel = selected;
-    if (e.shiftKey || e.ctrlKey || e.metaKey) {
-      sel = new Set(selected);
-      if (sel.has(n.id)) sel.delete(n.id);
-      else sel.add(n.id);
+    const adding = e.shiftKey || e.ctrlKey || e.metaKey;
+    let ids = selected;
+    if (adding) {
+      ids = new Set(selected);
+      if (!ids.delete(n.id)) ids.add(n.id);
     } else if (!selected.has(n.id)) {
-      sel = new Set([n.id]);
+      ids = new Set([n.id]);
     }
-    setSelected(sel);
+    sel.select(ids);
+    if (!ids.has(n.id)) ids = new Set([n.id]);
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const nearRight = e.clientX > rect.right - Math.min(8, rect.width / 3);
+    const nearRight = tool === 'draw' && e.clientX > rect.right - Math.min(8, rect.width / 3);
     if (nearRight) {
-      dragRef.current = { kind: 'resize', startX: pt.x, orig: notes, ids: sel.has(n.id) ? sel : new Set([n.id]) };
+      dragRef.current = { kind: 'resize', startX: pt.x, orig: notes, ids };
     } else {
-      dragRef.current = { kind: 'move', startX: pt.x, startY: pt.y, orig: notes, ids: sel.has(n.id) ? sel : new Set([n.id]), lastPitchDelta: 0 };
+      dragRef.current = { kind: 'move', startX: pt.x, startY: pt.y, orig: notes, ids, lastPitchDelta: 0, moved: false };
+      // Select tool: a tap adds the note to the selection or takes it out (no Shift key on a tablet).
+      if (tool === 'select' && !adding) dragRef.current.tap = () => sel.toggle(n.id);
       onPreview?.(n.pitch);
     }
   };
@@ -209,11 +219,10 @@ export function PianoRoll({
       let dBeat = (pt.x - d.startX) / zoom;
       if (!free) dBeat = Math.round(dBeat / grid) * grid;
       const dPitch = -Math.round((pt.y - d.startY) / ROW_H);
-      const moved = d.orig.map((n) => {
-        if (!d.ids.has(n.id)) return n;
-        const start = Math.max(0, Math.min(lengthBeats - grid, n.start + dBeat));
-        return { ...n, start, pitch: Math.max(0, Math.min(127, n.pitch + dPitch)) };
-      });
+      if (!d.moved && !dPitch && Math.abs(pt.x - d.startX) < 4) return;
+      const moved = moveNotes(d.orig, d.ids, dBeat, dPitch, { lengthBeats, grid });
+      if (moved !== d.orig) d.moved = true;
+      if (!d.moved) return;
       if (dPitch !== d.lastPitchDelta) {
         d.lastPitchDelta = dPitch;
         const first = moved.find((n) => d.ids.has(n.id));
@@ -235,19 +244,9 @@ export function PianoRoll({
       const dur = Math.max(free ? 0.02 : grid, Math.min(lengthBeats - created.start, end - created.start));
       setDraft(d.orig.map((n) => (n.id === d.id ? { ...n, duration: dur } : n)));
     } else if (d.kind === 'select') {
-      d.x1 = pt.x;
-      d.y1 = pt.y;
       setMarquee({ x0: d.x0, y0: d.y0, x1: pt.x, y1: pt.y });
-      const [xa, xb] = [Math.min(d.x0, pt.x), Math.max(d.x0, pt.x)];
-      const [ya, yb] = [Math.min(d.y0, pt.y), Math.max(d.y0, pt.y)];
-      const hit = new Set(d.base);
-      for (const n of notes) {
-        const nx0 = beatToX(n.start);
-        const nx1 = beatToX(n.start + n.duration);
-        const ny0 = pitchToY(n.pitch);
-        if (nx1 >= xa && nx0 <= xb && ny0 + ROW_H >= ya && ny0 <= yb) hit.add(n.id);
-      }
-      setSelected(hit);
+      const from = { beat: d.x0 / zoom, pitch: hi - Math.floor(d.y0 / ROW_H) };
+      sel.select([...d.base, ...notesInBox(notes, from, pt)]);
     }
   };
 
@@ -255,6 +254,10 @@ export function PianoRoll({
     const d = dragRef.current;
     if (!d) return;
     if (d.kind === 'select') return finish(null);
+    if (d.kind === 'move' && !d.moved) {
+      d.tap?.();
+      return finish(null);
+    }
     if (d.kind === 'create' && draft) {
       const c = draft.find((n) => n.id === d.id);
       if (c) lastLen.current = c.duration;
@@ -270,46 +273,6 @@ export function PianoRoll({
   const deleteNote = (id: string) => {
     if (readOnly) return;
     onCommit(notes.filter((n) => n.id !== id));
-    setSelected((s) => {
-      const c = new Set(s);
-      c.delete(id);
-      return c;
-    });
-  };
-
-  // Keyboard editing while the roll is focused.
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (readOnly) return;
-    const mod = e.ctrlKey || e.metaKey;
-    if ((e.key === 'Delete' || e.key === 'Backspace') && selected.size) {
-      e.preventDefault();
-      onCommit(notes.filter((n) => !selected.has(n.id)));
-      setSelected(new Set());
-    } else if (mod && e.key.toLowerCase() === 'a') {
-      e.preventDefault();
-      setSelected(new Set(notes.map((n) => n.id)));
-    } else if (mod && e.key.toLowerCase() === 'd' && selected.size) {
-      e.preventDefault();
-      const sel = notes.filter((n) => selected.has(n.id));
-      const span = Math.max(...sel.map((n) => n.start + n.duration)) - Math.min(...sel.map((n) => n.start));
-      const copies = sel
-        .map((n) => ({ ...n, id: uid(), start: n.start + Math.ceil(span / grid) * grid }))
-        .filter((n) => n.start < lengthBeats);
-      onCommit([...notes, ...copies]);
-      setSelected(new Set(copies.map((c) => c.id)));
-    } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && selected.size) {
-      e.preventDefault();
-      const d = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 12 : 1);
-      onCommit(notes.map((n) => (selected.has(n.id) ? { ...n, pitch: Math.max(0, Math.min(127, n.pitch + d)) } : n)));
-    } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && selected.size) {
-      e.preventDefault();
-      const d = (e.key === 'ArrowRight' ? 1 : -1) * grid;
-      onCommit(
-        notes.map((n) => (selected.has(n.id) ? { ...n, start: Math.max(0, Math.min(lengthBeats - grid, n.start + d)) } : n)),
-      );
-    } else if (e.key === 'Escape') {
-      setSelected(new Set());
-    }
   };
 
   // Velocity lane
@@ -364,10 +327,19 @@ export function PianoRoll({
   const bars = Math.ceil(lengthBeats / beatsPerBar);
 
   return (
-    <div className="pianoroll" tabIndex={0} onKeyDown={onKeyDown}>
+    <div className="pianoroll" tabIndex={0} onKeyDown={readOnly ? undefined : sel.onKeyDown}>
       <div className="pr-toolbar">
+        {!readOnly && (
+          <>
+            <EditToolSwitch tool={tool} onChange={setTool} />
+            <SelectionActions count={selected.size} noun="note" onAll={sel.selectAll} onDuplicate={sel.duplicate} onDelete={sel.remove} />
+          </>
+        )}
         <span className="pr-hint" style={readOnly ? { visibility: 'hidden' } : undefined}>
-          Click to add · drag to move · drag right edge to resize · double-click to delete · Shift-drag to select · Alt = free
+          {sel.message ||
+            (tool === 'select'
+              ? 'Drag a box around notes, then drag any one to move them all · tap a note to add or remove it'
+              : 'Click to add · drag to move · drag right edge to resize · double-click to delete · Alt = free')}
         </span>
         <div className="pr-zoom">
           <button className="btn ghost sm" onClick={() => setZoom((z) => Math.max(20, z / 1.25))} aria-label="Zoom out">
@@ -402,7 +374,7 @@ export function PianoRoll({
           </div>
           <div
             ref={gridRef}
-            className="pr-grid"
+            className={`pr-grid ${tool === 'select' ? 'selecting' : ''}`}
             style={{ left: KEYS_W, top: 22, width, height }}
             onPointerDown={onGridPointerDown}
             onPointerMove={onPointerMove}

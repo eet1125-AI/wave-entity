@@ -60,6 +60,18 @@ export function shapeVelocity(v: number, curve: VelocityCurve, fixed = 0.8): num
   return x;
 }
 
+/** How early (in beats) you can hit the very first note and still have it count as beat 1. */
+const EARLY_BEATS = 0.25;
+
+/**
+ * Recording position around the start of a take, where `since` is beats since the first beat
+ * (negative during the count-in). Slightly early lands on beat 1; earlier than that isn't recorded.
+ */
+export function firstBeat(since: number): number | null {
+  if (since >= 0) return since;
+  return since >= -EARLY_BEATS ? 0 : null;
+}
+
 /**
  * Turn a played note into a clip note. `start` is the loop position in beats when the
  * key went down, `held` how many beats it sounded. With `snap` > 0 the start moves to the

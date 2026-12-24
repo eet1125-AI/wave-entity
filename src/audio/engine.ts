@@ -5,6 +5,7 @@ import { Bass808, type Sound808 } from './bass808';
 import { DrumKit } from './drums';
 import type { DrumId, DrumKitId } from '../music/drums';
 import { PatchSynth } from './patch';
+import { firstBeat } from '../music/midiIn';
 
 export interface PlaybackTrack {
   id: string;
@@ -174,10 +175,24 @@ class AudioEngine {
    *  speakers by the look-ahead plus the device's output delay; live recording uses this. */
   audibleBeats(): number {
     if (!this.initialised) return 0;
-    const ctx = Tone.getContext();
-    const raw = ctx.rawContext as unknown as { outputLatency?: number; baseLatency?: number };
-    const out = (raw.outputLatency || 0) + (raw.baseLatency || 0);
-    return this.positionBeats() - ((ctx.lookAhead + Math.min(out, 0.25)) * this.bpm) / 60;
+    return this.positionBeats() - ((Tone.getContext().lookAhead + this.outputDelay()) * this.bpm) / 60;
+  }
+
+  /** Seconds between a sound being played and you hearing it. */
+  private outputDelay(): number {
+    const raw = Tone.getContext().rawContext as unknown as { outputLatency?: number; baseLatency?: number };
+    return Math.min((raw.outputLatency || 0) + (raw.baseLatency || 0), 0.25);
+  }
+
+  /**
+   * Where a note played right now should be recorded, in beats, or null if nothing should be
+   * written (stopped, or still counting in). A note a hair before the first beat counts as beat 1.
+   */
+  recordBeats(): number | null {
+    if (!this.playing && !this.counting) return null;
+    const since = ((Tone.immediate() - this.outputDelay() - this.startAt) * this.bpm) / 60;
+    if (since < 0.5) return firstBeat(since);
+    return this.playing ? this.audibleBeats() : null;
   }
   private parts: Tone.Part[] = [];
   private listeners = new Set<Listener>();
@@ -187,6 +202,15 @@ class AudioEngine {
   private bpm = 140;
   private ts: [number, number] = [4, 4];
   playing = false;
+  /** True during the count-in: the clicks are sounding but the music hasn't started. */
+  counting = false;
+  /** Audio time of the first beat of this run, and of the first count-in click. */
+  private startAt = 0;
+  private countAt = Infinity;
+  private countClick: Tone.MembraneSynth | null = null;
+  private countTimer = 0;
+  /** Goes up on every start and stop, so a start that was cancelled while waiting gives up. */
+  private run = 0;
 
   private init() {
     if (this.initialised) return;
@@ -201,15 +225,20 @@ class AudioEngine {
     const delayFilter = new Tone.Filter(2500, 'lowpass');
     this.reverb.connect(this.master);
     this.delay.chain(delayFilter, this.master);
-    this.click = new Tone.MembraneSynth({
+    this.click = this.makeClick(-10);
+    const t = Tone.getTransport();
+    t.bpm.value = this.bpm;
+    t.timeSignature = this.ts[0] * (4 / this.ts[1]);
+  }
+
+  private makeClick(volumeDb: number) {
+    const c = new Tone.MembraneSynth({
       pitchDecay: 0.008,
       octaves: 2,
       envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.02 },
     }).connect(this.master);
-    this.click.volume.value = -10;
-    const t = Tone.getTransport();
-    t.bpm.value = this.bpm;
-    t.timeSignature = this.ts[0] * (4 / this.ts[1]);
+    c.volume.value = volumeDb;
+    return c;
   }
 
   /** Browsers only allow audio after a user gesture; call this from click handlers. */
@@ -383,22 +412,91 @@ class AudioEngine {
   }
 
   async play() {
+    if (this.counting) return;
     await this.start();
     const t = Tone.getTransport();
-    if (t.state !== 'started') t.start('+0.05');
+    if (t.state !== 'started') {
+      this.startAt = Tone.now() + 0.05;
+      t.start(this.startAt);
+    }
     this.playing = true;
     this.emit();
   }
 
+  /**
+   * Start for recording. With a count-in: go back to the top, click one bar (1, 2, 3, 4), then play.
+   * Without: play, or carry on if already playing.
+   */
+  async record(countIn: boolean) {
+    if (!countIn) {
+      if (!this.playing) await this.play();
+      return;
+    }
+    this.init();
+    this.halt();
+    this.counting = true;
+    this.countAt = Infinity;
+    this.startAt = Infinity;
+    const run = this.run;
+    this.emit();
+    await this.start();
+    if (run !== this.run) return;
+    const [beats, unit] = this.ts;
+    const beatSec = (60 / this.bpm) * (4 / unit);
+    this.countAt = Tone.now() + 0.1;
+    this.startAt = this.countAt + beats * beatSec;
+    const click = this.makeClick(-4);
+    this.countClick = click;
+    for (let i = 0; i < beats; i++) click.triggerAttackRelease(i === 0 ? 'C6' : 'G5', 0.03, this.countAt + i * beatSec, i === 0 ? 1 : 0.7);
+    const t = Tone.getTransport();
+    t.start(this.startAt);
+    const check = () => {
+      if (run !== this.run) return;
+      const wait = this.startAt - Tone.now();
+      if (wait > 0) {
+        this.countTimer = window.setTimeout(check, Math.max(5, wait * 1000));
+        return;
+      }
+      this.counting = false;
+      this.playing = true;
+      this.emit();
+    };
+    check();
+  }
+
+  /** The count-in number you hear right now (1, 2, 3, 4), or 0 when there isn't one. */
+  countBeat(): number {
+    if (!this.counting && !this.playing) return 0;
+    const t = Tone.immediate() - this.outputDelay();
+    if (t < this.countAt || t >= this.startAt) return 0;
+    return Math.floor((t - this.countAt) / ((this.startAt - this.countAt) / this.ts[0])) + 1;
+  }
+
+  /** Play / Stop button and Space. Stops a count-in too. */
+  async toggle() {
+    if (this.playing || this.counting) this.stop();
+    else await this.play();
+  }
+
   stop() {
     if (!this.initialised) return;
+    this.halt();
+    this.emit();
+  }
+
+  private halt() {
+    this.run++;
+    window.clearTimeout(this.countTimer);
+    this.countClick?.dispose();
+    this.countClick = null;
+    this.countAt = Infinity;
+    this.counting = false;
     const t = Tone.getTransport();
     t.stop();
     t.position = 0;
     this.voices.forEach((v) => v.synth.releaseAll());
     this.basses.forEach((b) => b.stop());
     this.playing = false;
-    this.emit();
   }
 
   /** Current playhead position in beats (wraps with the loop). */

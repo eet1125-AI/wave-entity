@@ -14,9 +14,16 @@ export function usePlaying() {
   return playing;
 }
 
+/** Playing or counting in: whenever the Play button should say Stop. */
+export function useRunning() {
+  const [running, setRunning] = useState(engine.playing || engine.counting);
+  useEffect(() => engine.subscribe(() => setRunning(engine.playing || engine.counting)), []);
+  return running;
+}
+
 export function TransportBar() {
   const { bpm, masterDb, metronome, root, scaleId, timeSig, setBpm, setMasterDb, setMetronome, setKey, setTimeSig } = useStore();
-  const playing = usePlaying();
+  const playing = useRunning();
   const mix = useStore((s) => s.mix);
   const setMix = useStore((s) => s.setMix);
   const solo = useStore((s) => s.solo);
@@ -64,11 +71,6 @@ export function TransportBar() {
     return () => cancelAnimationFrame(raf);
   }, [timeSig]);
 
-  const toggle = async () => {
-    if (engine.playing) engine.stop();
-    else await engine.play();
-  };
-
   const tap = () => {
     const now = performance.now();
     tapTimes.current = [...tapTimes.current.filter((t) => now - t < 2500), now].slice(-6);
@@ -82,7 +84,7 @@ export function TransportBar() {
   return (
     <header className="transport">
       <div className="t-group">
-        <button className={`t-btn play ${playing ? 'on' : ''}`} onClick={toggle} title="Play / Stop (Space)" aria-label={playing ? 'Stop' : 'Play'}>
+        <button className={`t-btn play ${playing ? 'on' : ''}`} onClick={() => engine.toggle()} title="Play / Stop (Space)" aria-label={playing ? 'Stop' : 'Play'}>
           {playing ? <Icon.stop /> : <Icon.play />}
         </button>
         <button className="t-btn" onClick={() => engine.stop()} title="Stop and return to start" aria-label="Stop">
